@@ -33,6 +33,7 @@ import {
 } from "./actions";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatBirrInWordsEn } from "@/lib/amountInWords";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 import {
   STATUTORY_TERMINATION_TYPES,
   CLEARANCE_DEPARTMENTS,
@@ -71,6 +72,7 @@ export function InitiateClearanceModal({
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [selectedEmpId, setSelectedEmpId] = useState(employees[0]?.id || "");
+  const [selectedProjectId, setSelectedProjectId] = useState("");
   const [terminationType, setTerminationType] = useState("EXPIRY_OF_CONTRACT");
   const [terminationDateStr, setTerminationDateStr] = useState(
     new Date().toISOString().split("T")[0]
@@ -188,19 +190,23 @@ export function InitiateClearanceModal({
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Exiting Employee (ተሰናባች ሠራተኛ) *
                   </label>
-                  <select
+                  <SearchableSelect
                     name="employeeId"
-                    value={selectedEmpId}
-                    onChange={(e) => handleEmployeeChange(e.target.value)}
                     required
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg font-medium"
-                  >
-                    {employees.map((emp) => (
-                      <option key={emp.id} value={emp.id}>
-                        {emp.firstName} {emp.lastName} ({emp.employeeCode}) – {emp.department}
-                      </option>
-                    ))}
-                  </select>
+                    size="sm"
+                    allowCustom={false}
+                    value={selectedEmpId}
+                    onChange={(val) => handleEmployeeChange(val)}
+                    placeholder="-- Search Exiting Employee --"
+                    searchPlaceholder="Search name, badge, department..."
+                    options={employees.map((emp) => ({
+                      value: emp.id,
+                      label: `${emp.firstName} ${emp.lastName}`,
+                      subLabel: emp.department,
+                      badge: emp.employeeCode,
+                      badgeColor: "blue" as const,
+                    }))}
+                  />
                   {selectedEmployee && (
                     <div className="mt-1 text-[11px] text-slate-500 font-mono flex flex-wrap items-center gap-2">
                       <span>Hire Date: {selectedEmployee.hireDate.slice(0, 10)}</span>
@@ -222,17 +228,21 @@ export function InitiateClearanceModal({
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Last Project Site Assignment
                   </label>
-                  <select
+                  <SearchableSelect
                     name="projectId"
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg"
-                  >
-                    <option value="">Head Office / General Operations</option>
-                    {projects.map((proj) => (
-                      <option key={proj.id} value={proj.id}>
-                        {proj.code} – {proj.name}
-                      </option>
-                    ))}
-                  </select>
+                    size="sm"
+                    allowCustom={false}
+                    value={selectedProjectId}
+                    onChange={(val) => setSelectedProjectId(val)}
+                    placeholder="Head Office / General Operations"
+                    searchPlaceholder="Search project code or name..."
+                    options={projects.map((proj) => ({
+                      value: proj.id,
+                      label: proj.name,
+                      badge: proj.code,
+                      badgeColor: "blue" as const,
+                    }))}
+                  />
                 </div>
               </div>
 

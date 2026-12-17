@@ -15,6 +15,7 @@ import {
 import { createERPUser } from "@/app/settings/users/actions";
 import { ERP_DEPARTMENTS } from "@/app/settings/users/UserModals";
 import { useRouter } from "next/navigation";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 
 export function NewUserClientForm({
   roles,
@@ -44,6 +45,7 @@ export function NewUserClientForm({
   const [phoneNumber, setPhoneNumber] = useState("");
   const [basicSalary, setBasicSalary] = useState("25000");
   const [employmentType, setEmploymentType] = useState("PERMANENT");
+  const [roleId, setRoleId] = useState("");
   const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
 
   function handleSelectEmployee(empId: string) {
@@ -189,27 +191,29 @@ export function NewUserClientForm({
             <label className="block text-xs font-bold text-indigo-950 dark:text-indigo-200 uppercase tracking-wider">
               Select Registered HR Employee *
             </label>
-            <select
-              value={selectedEmployeeId}
-              onChange={(e) => handleSelectEmployee(e.target.value)}
+            <SearchableSelect
               required
-              className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 outline-hidden"
-            >
-              <option value="">-- Choose employee from HR Master Directory ({employees.length} available) --</option>
-              {employees.map((emp) => {
+              allowCustom={false}
+              value={selectedEmployeeId}
+              onChange={(val) => handleSelectEmployee(val)}
+              placeholder={`-- Search employee from HR Directory (${employees.length} available) --`}
+              searchPlaceholder="Search employee code, name, department, position..."
+              options={employees.map((emp) => {
                 const hasUser = existingUsers.some(
                   (u) =>
                     u.staffId === emp.employeeCode ||
                     (u.firstName?.toLowerCase() === emp.firstName?.toLowerCase() &&
                       u.lastName?.toLowerCase() === emp.lastName?.toLowerCase())
                 );
-                return (
-                  <option key={emp.id} value={emp.id}>
-                    {emp.employeeCode} • {emp.firstName} {emp.lastName} — {emp.department} ({emp.position}) {hasUser ? "⚠️ [Has User Account]" : ""}
-                  </option>
-                );
+                return {
+                  value: emp.id,
+                  label: `${emp.employeeCode} • ${emp.firstName} ${emp.lastName}`,
+                  subLabel: `${emp.department} (${emp.position})`,
+                  badge: hasUser ? "Has Account" : "Available",
+                  badgeColor: hasUser ? ("amber" as const) : ("emerald" as const),
+                };
               })}
-            </select>
+            />
 
             {selectedEmployeeId && (
               <div className="p-3 bg-white dark:bg-slate-800 rounded-lg border border-indigo-200 dark:border-indigo-800 text-xs flex items-center justify-between">
@@ -332,20 +336,16 @@ export function NewUserClientForm({
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
               Department *
             </label>
-            <select
+            <SearchableSelect
               name="department"
-              value={department}
-              onChange={(e) => setDepartment(e.target.value)}
               required
-              className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-            >
-              <option value="">Select Department...</option>
-              {ERP_DEPARTMENTS.map((dept) => (
-                <option key={dept} value={dept}>
-                  {dept}
-                </option>
-              ))}
-            </select>
+              allowCustom={true}
+              value={department}
+              onChange={(val) => setDepartment(val)}
+              placeholder="Select or search Department..."
+              searchPlaceholder="Search department..."
+              options={ERP_DEPARTMENTS.map((dept) => ({ value: dept, label: dept }))}
+            />
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
@@ -405,18 +405,21 @@ export function NewUserClientForm({
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
                 System RBAC Role *
               </label>
-              <select
+              <SearchableSelect
                 name="roleId"
                 required
-                className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-              >
-                <option value="">Select a Role...</option>
-                {roles.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name} ({r.category})
-                  </option>
-                ))}
-              </select>
+                allowCustom={false}
+                value={roleId}
+                onChange={(val) => setRoleId(val)}
+                placeholder="Select or search Role..."
+                searchPlaceholder="Search role name or category..."
+                options={roles.map((r) => ({
+                  value: r.id,
+                  label: r.name,
+                  badge: r.category,
+                  badgeColor: "purple" as const,
+                }))}
+              />
             </div>
 
             <div>

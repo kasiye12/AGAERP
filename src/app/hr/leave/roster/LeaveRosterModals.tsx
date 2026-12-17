@@ -29,6 +29,7 @@ import {
   POSTPONEMENT_REASONS,
   calculateAnnualLeaveRosterEntitlement,
 } from "@/lib/statutoryLeaveRoster";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 
 export interface RosterEmployeeOption {
   id: string;
@@ -61,6 +62,8 @@ export function AddRosterEntryModal({
   const [error, setError] = useState<string | null>(null);
 
   const [selectedEmpId, setSelectedEmpId] = useState(employees[0]?.id || "");
+  const [selectedProjectId, setSelectedProjectId] = useState(employees[0]?.projectId || "");
+  const [reliefEmpId, setReliefEmpId] = useState("");
   const [scheduledStart, setScheduledStart] = useState(
     new Date(new Date().getFullYear(), 0, 15).toISOString().split("T")[0]
   );
@@ -140,35 +143,48 @@ export function AddRosterEntryModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold mb-1">Employee (ሠራተኛ) *</label>
-                  <select
+                  <SearchableSelect
                     name="employeeId"
-                    value={selectedEmpId}
-                    onChange={(e) => setSelectedEmpId(e.target.value)}
+                    size="sm"
+                    clearable={false}
+                    allowCustom={false}
                     required
-                    className="w-full px-3 py-2 bg-white dark:bg-slate-800 border rounded-lg font-medium"
-                  >
-                    {employees.map((emp) => (
-                      <option key={emp.id} value={emp.id}>
-                        {emp.employeeCode} - {emp.firstName} {emp.lastName} ({emp.department})
-                      </option>
-                    ))}
-                  </select>
+                    placeholder="Select employee..."
+                    searchPlaceholder="Search name, code, or department..."
+                    value={selectedEmpId}
+                    onChange={(val) => {
+                      setSelectedEmpId(val);
+                      const emp = employees.find((e) => e.id === val);
+                      if (emp) setSelectedProjectId(emp.projectId || "");
+                      if (reliefEmpId === val) setReliefEmpId("");
+                    }}
+                    options={employees.map((emp) => ({
+                      value: emp.id,
+                      label: `${emp.employeeCode} - ${emp.firstName} ${emp.lastName}`,
+                      subLabel: emp.department,
+                    }))}
+                  />
                 </div>
 
                 <div>
                   <label className="block font-semibold mb-1">Project Site / Base Station</label>
-                  <select
+                  <SearchableSelect
                     name="projectId"
-                    defaultValue={selectedEmployee?.projectId || ""}
-                    className="w-full px-3 py-2 bg-white dark:bg-slate-800 border rounded-lg"
-                  >
-                    <option value="">-- Enterprise Head Office / General --</option>
-                    {projects.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.code} - {p.name}
-                      </option>
-                    ))}
-                  </select>
+                    size="sm"
+                    clearable={false}
+                    allowCustom={false}
+                    placeholder="Select project site..."
+                    searchPlaceholder="Search project code or name..."
+                    value={selectedProjectId}
+                    onChange={setSelectedProjectId}
+                    options={[
+                      { value: "", label: "-- Enterprise Head Office / General --" },
+                      ...projects.map((p) => ({
+                        value: p.id,
+                        label: `${p.code} - ${p.name}`,
+                      })),
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -224,19 +240,20 @@ export function AddRosterEntryModal({
                 </div>
                 <div>
                   <label className="block font-semibold mb-1">Staggered Batch (ሩብ ዓመት) *</label>
-                  <select
+                  <SearchableSelect
                     name="staggeredBatch"
-                    value={batch}
-                    onChange={(e) => setBatch(e.target.value)}
+                    size="sm"
+                    clearable={false}
+                    allowCustom={false}
                     required
-                    className="w-full px-3 py-2 bg-white dark:bg-slate-800 border rounded-lg font-bold"
-                  >
-                    {Object.values(STAGGERED_LEAVE_BATCHES).map((b) => (
-                      <option key={b.code} value={b.code}>
-                        {b.quarter} ({b.monthsEn} / {b.monthsAm})
-                      </option>
-                    ))}
-                  </select>
+                    searchPlaceholder="Search batch..."
+                    value={batch}
+                    onChange={setBatch}
+                    options={Object.values(STAGGERED_LEAVE_BATCHES).map((b) => ({
+                      value: b.code,
+                      label: `${b.quarter} (${b.monthsEn} / ${b.monthsAm})`,
+                    }))}
+                  />
                 </div>
               </div>
 
@@ -274,19 +291,26 @@ export function AddRosterEntryModal({
                 <label className="block font-semibold mb-1">
                   Designated Relief / Stand-in Colleague (የሥራ ተረካቢ ባልደረባ)
                 </label>
-                <select
+                <SearchableSelect
                   name="reliefEmployeeId"
-                  className="w-full px-3 py-2 bg-white dark:bg-slate-800 border rounded-lg"
-                >
-                  <option value="">-- Select Assigned Relief Colleague --</option>
-                  {employees
-                    .filter((e) => e.id !== selectedEmpId)
-                    .map((emp) => (
-                      <option key={emp.id} value={emp.id}>
-                        {emp.employeeCode} - {emp.firstName} {emp.lastName} ({emp.position})
-                      </option>
-                    ))}
-                </select>
+                  size="sm"
+                  clearable
+                  allowCustom={false}
+                  placeholder="-- Select Assigned Relief Colleague --"
+                  searchPlaceholder="Search colleague name, code, or role..."
+                  value={reliefEmpId}
+                  onChange={setReliefEmpId}
+                  options={[
+                    { value: "", label: "-- Select Assigned Relief Colleague --" },
+                    ...employees
+                      .filter((e) => e.id !== selectedEmpId)
+                      .map((emp) => ({
+                        value: emp.id,
+                        label: `${emp.employeeCode} - ${emp.firstName} ${emp.lastName}`,
+                        subLabel: emp.position,
+                      })),
+                  ]}
+                />
               </div>
 
               <div>
@@ -600,18 +624,18 @@ export function AutoGenerateRosterButton({
 
               <div>
                 <label className="block font-semibold mb-1">Target Department</label>
-                <select
+                <SearchableSelect
+                  size="sm"
+                  clearable={false}
+                  allowCustom={false}
+                  searchPlaceholder="Search department..."
                   value={selectedDept}
-                  onChange={(e) => setSelectedDept(e.target.value)}
-                  className="w-full px-3 py-2 bg-white dark:bg-slate-800 border rounded-lg font-medium"
-                >
-                  <option value="ALL">All Departments (Entire Enterprise)</option>
-                  {departments.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSelectedDept}
+                  options={[
+                    { value: "ALL", label: "All Departments (Entire Enterprise)" },
+                    ...departments.map((d) => ({ value: d, label: d })),
+                  ]}
+                />
               </div>
 
               {message && (

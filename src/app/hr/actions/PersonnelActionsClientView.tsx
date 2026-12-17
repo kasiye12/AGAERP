@@ -59,6 +59,7 @@ import {
   OfficialPersonnelSlipModal,
 } from "./PersonnelActionModals";
 import { approveReimbursementRequest } from "./actions";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 
 interface Employee {
   id: string;
@@ -808,27 +809,32 @@ export default function PersonnelActionsClientView({
                 className="w-full text-xs pl-9 pr-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500"
               />
             </div>
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <Filter className="w-4 h-4 text-slate-400" />
-              <select
+            <div className="flex items-center gap-2 w-full sm:w-64">
+              <Filter className="w-4 h-4 text-slate-400 shrink-0" />
+              <SearchableSelect
+                size="sm"
+                allowCustom={false}
+                clearable={false}
                 value={typeFilter}
-                onChange={(e) => setTypeFilter(e.target.value)}
-                className="text-xs border border-slate-300 rounded-xl px-3 py-2 bg-white focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="ALL">All 16 Action Types</option>
-                <option value="TRANSFER_EMPLOYEE">Transfer Employee</option>
-                <option value="BULK_TRANSFER">Bulk Transfer</option>
-                <option value="ABSCONDING_EMPLOYEE">Absconding (AWOL)</option>
-                <option value="CANCELLATION_REQUEST">Cancellation Request</option>
-                <option value="CANCEL_EMPLOYEE">Cancel Employee / Exit</option>
-                <option value="PROMOTE_EMPLOYEE">Promote Employee</option>
-                <option value="REHIRE_EMPLOYEE">Rehire Employee</option>
-                <option value="SALARY_ADJUSTMENT">Salary &amp; Per-Diem Adjustment</option>
-                <option value="ACTING_DELEGATION">Acting Delegation (ውክልና)</option>
-                <option value="SUSPENSION">Disciplinary Suspension (Art. 27.4)</option>
-                <option value="REINSTATEMENT">Return to Work / Reinstatement</option>
-                <option value="CHANGE_REQUEST">Employee Change Request</option>
-              </select>
+                onChange={(val) => setTypeFilter(val || "ALL")}
+                placeholder="All 16 Action Types"
+                searchPlaceholder="Filter action type..."
+                options={[
+                  { value: "ALL", label: "All 16 Action Types" },
+                  { value: "TRANSFER_EMPLOYEE", label: "Transfer Employee" },
+                  { value: "BULK_TRANSFER", label: "Bulk Transfer" },
+                  { value: "ABSCONDING_EMPLOYEE", label: "Absconding (AWOL)" },
+                  { value: "CANCELLATION_REQUEST", label: "Cancellation Request" },
+                  { value: "CANCEL_EMPLOYEE", label: "Cancel Employee / Exit" },
+                  { value: "PROMOTE_EMPLOYEE", label: "Promote Employee" },
+                  { value: "REHIRE_EMPLOYEE", label: "Rehire Employee" },
+                  { value: "SALARY_ADJUSTMENT", label: "Salary & Per-Diem Adjustment" },
+                  { value: "ACTING_DELEGATION", label: "Acting Delegation (ውክልና)" },
+                  { value: "SUSPENSION", label: "Disciplinary Suspension (Art. 27.4)" },
+                  { value: "REINSTATEMENT", label: "Return to Work / Reinstatement" },
+                  { value: "CHANGE_REQUEST", label: "Employee Change Request" },
+                ]}
+              />
             </div>
           </div>
 

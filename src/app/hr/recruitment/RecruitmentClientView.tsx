@@ -37,6 +37,7 @@ import {
   DeleteApplicantButton,
 } from "./RecruitmentModals";
 import { updateJobPostingStatus } from "./actions";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 
 interface Applicant {
@@ -265,33 +266,41 @@ export function RecruitmentClientView({
           </div>
 
           {/* Department Filter */}
-          <div className="flex items-center gap-1.5 text-xs">
-            <Filter className="w-3.5 h-3.5 text-slate-400" />
-            <select
-              value={departmentFilter}
-              onChange={(e) => setDepartmentFilter(e.target.value)}
-              className="px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-300"
-            >
-              <option value="ALL">All Departments</option>
-              {departments.map((dept) => (
-                <option key={dept} value={dept}>
-                  {dept}
-                </option>
-              ))}
-            </select>
+          <div className="flex items-center gap-1.5 text-xs min-w-[200px]">
+            <Filter className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <div className="flex-1">
+              <SearchableSelect
+                size="sm"
+                clearable={false}
+                allowCustom={false}
+                searchPlaceholder="Search department..."
+                value={departmentFilter}
+                onChange={setDepartmentFilter}
+                options={[
+                  { value: "ALL", label: "All Departments" },
+                  ...departments.map((dept) => ({ value: dept, label: dept })),
+                ]}
+              />
+            </div>
           </div>
 
           {/* Status Filter */}
           {activeTab === "requisitions" && (
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-300"
-            >
-              <option value="ALL">All Requisition Statuses</option>
-              <option value="OPEN">OPEN Only</option>
-              <option value="CLOSED">CLOSED Only</option>
-            </select>
+            <div className="min-w-[180px]">
+              <SearchableSelect
+                size="sm"
+                clearable={false}
+                allowCustom={false}
+                searchPlaceholder="Search status..."
+                value={statusFilter}
+                onChange={setStatusFilter}
+                options={[
+                  { value: "ALL", label: "All Requisition Statuses" },
+                  { value: "OPEN", label: "OPEN Only" },
+                  { value: "CLOSED", label: "CLOSED Only" },
+                ]}
+              />
+            </div>
           )}
         </div>
 

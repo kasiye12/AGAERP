@@ -32,6 +32,7 @@ import {
   downloadStyledExcelFile,
   OF016LoanItem,
 } from "@/lib/styledExcelExport";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 
 export interface SerializedLoanDossier {
   id: string;
@@ -412,49 +413,66 @@ export function OF016LoanClientView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-2">
-              <Filter className="w-4 h-4 text-slate-400" />
-              <select
-                value={selectedProjectId}
-                onChange={(e) => setSelectedProjectId(e.target.value)}
-                className="text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"
-              >
-                <option value="ALL">All Projects ({projects.length})</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    [{p.code}] {p.name}
-                  </option>
-                ))}
-              </select>
+            <div className="flex items-center gap-2 min-w-[220px]">
+              <Filter className="w-4 h-4 text-slate-400 shrink-0" />
+              <div className="flex-1">
+                <SearchableSelect
+                  size="sm"
+                  clearable={false}
+                  allowCustom={false}
+                  searchPlaceholder="Search project..."
+                  value={selectedProjectId}
+                  onChange={setSelectedProjectId}
+                  options={[
+                    { value: "ALL", label: `All Projects (${projects.length})` },
+                    ...projects.map((p) => ({
+                      value: p.id,
+                      label: `[${p.code}] ${p.name}`,
+                    })),
+                  ]}
+                />
+              </div>
             </div>
 
-            <select
-              value={selectedType}
-              onChange={(e) => setSelectedType(e.target.value)}
-              className="text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"
-            >
-              <option value="ALL">All Loan Types</option>
-              <option value="PERSONAL_LOAN">Personal Loan</option>
-              <option value="SALARY_ADVANCE">Salary Advance</option>
-              <option value="EMERGENCY_LOAN">Emergency Medical / Relief</option>
-              <option value="HOUSING_ASSISTANCE">Housing Assistance</option>
-              <option value="EDUCATION_LOAN">Education / Training</option>
-            </select>
+            <div className="min-w-[185px]">
+              <SearchableSelect
+                size="sm"
+                clearable={false}
+                allowCustom={false}
+                searchPlaceholder="Search loan type..."
+                value={selectedType}
+                onChange={setSelectedType}
+                options={[
+                  { value: "ALL", label: "All Loan Types" },
+                  { value: "PERSONAL_LOAN", label: "Personal Loan" },
+                  { value: "SALARY_ADVANCE", label: "Salary Advance" },
+                  { value: "EMERGENCY_LOAN", label: "Emergency Medical / Relief" },
+                  { value: "HOUSING_ASSISTANCE", label: "Housing Assistance" },
+                  { value: "EDUCATION_LOAN", label: "Education / Training" },
+                ]}
+              />
+            </div>
 
-            <select
-              value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value)}
-              className="text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="PENDING">Pending</option>
-              <option value="REVIEWED">Reviewed</option>
-              <option value="APPROVED">Approved</option>
-              <option value="ACTIVE">Active</option>
-              <option value="SUSPENDED">Suspended</option>
-              <option value="COMPLETED">Completed</option>
-              <option value="REJECTED">Rejected</option>
-            </select>
+            <div className="min-w-[155px]">
+              <SearchableSelect
+                size="sm"
+                clearable={false}
+                allowCustom={false}
+                searchPlaceholder="Search status..."
+                value={selectedStatus}
+                onChange={setSelectedStatus}
+                options={[
+                  { value: "ALL", label: "All Statuses" },
+                  { value: "PENDING", label: "Pending" },
+                  { value: "REVIEWED", label: "Reviewed" },
+                  { value: "APPROVED", label: "Approved" },
+                  { value: "ACTIVE", label: "Active" },
+                  { value: "SUSPENDED", label: "Suspended" },
+                  { value: "COMPLETED", label: "Completed" },
+                  { value: "REJECTED", label: "Rejected" },
+                ]}
+              />
+            </div>
           </div>
         </div>
 

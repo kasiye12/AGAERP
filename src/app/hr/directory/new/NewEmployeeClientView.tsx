@@ -27,6 +27,7 @@ import {
   Scale,
 } from "lucide-react";
 import { EthiopianDatePicker } from "@/components/common/EthiopianDatePicker";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 import { createEmployee } from "../actions";
 
 export const STEP_SCALE_OPTIONS = [
@@ -685,51 +686,63 @@ export function NewEmployeeClientView({
               <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                 Corporate Division (ኮርፖሬት ዲቪዥን) *
               </label>
-              <select
+              <SearchableSelect
+                size="sm"
+                clearable={false}
+                allowCustom={false}
+                required
+                placeholder="Select corporate division..."
+                searchPlaceholder="Search division..."
                 value={selectedDivision}
-                onChange={(e) => handleDivisionChange(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500 font-semibold"
-              >
-                {availableDivisions.map((div) => (
-                  <option key={div.code || div.name} value={div.name}>
-                    {div.code ? `${div.code} - ` : ""}{div.name} {div.nameAmharic ? `(${div.nameAmharic})` : ""}
-                  </option>
-                ))}
-              </select>
+                onChange={handleDivisionChange}
+                options={availableDivisions.map((div) => ({
+                  value: div.name,
+                  label: `${div.code ? `${div.code} - ` : ""}${div.name}`,
+                  subLabel: div.nameAmharic || undefined,
+                }))}
+              />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                 Department (የሥራ ክፍል) *
               </label>
-              <select
+              <SearchableSelect
+                size="sm"
+                clearable={false}
+                allowCustom={false}
+                required
+                placeholder="Select department..."
+                searchPlaceholder="Search department..."
                 value={selectedDeptId}
-                onChange={(e) => handleDeptChange(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500 font-semibold"
-              >
-                {filteredDepartments.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.code} • {d.name} {d.nameAmharic ? `(${d.nameAmharic})` : ""}
-                  </option>
-                ))}
-              </select>
+                onChange={handleDeptChange}
+                options={filteredDepartments.map((d) => ({
+                  value: d.id,
+                  label: `${d.code} • ${d.name}`,
+                  subLabel: d.nameAmharic || undefined,
+                }))}
+              />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                 Job Position / Role (የሥራ መደብ) *
               </label>
-              <select
+              <SearchableSelect
+                size="sm"
+                clearable={false}
+                allowCustom={false}
+                required
+                placeholder="Select job position..."
+                searchPlaceholder="Search position..."
                 value={selectedPositionId}
-                onChange={(e) => handlePositionChange(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500 font-semibold"
-              >
-                {filteredPositions.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.code} • {p.title} {p.titleAmharic ? `(${p.titleAmharic})` : ""}
-                  </option>
-                ))}
-              </select>
+                onChange={handlePositionChange}
+                options={filteredPositions.map((p) => ({
+                  value: p.id,
+                  label: `${p.code} • ${p.title}`,
+                  subLabel: p.titleAmharic || undefined,
+                }))}
+              />
             </div>
           </div>
 
@@ -752,50 +765,61 @@ export function NewEmployeeClientView({
               <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                 Employment Type (የቅጥር ሁኔታ) *
               </label>
-              <select
+              <SearchableSelect
+                size="sm"
+                clearable={false}
+                allowCustom={false}
+                required
+                searchPlaceholder="Search employment type..."
                 value={employmentType}
-                onChange={(e) => setEmploymentType(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500 font-semibold"
-              >
-                <option value="PERMANENT">Permanent Staff (ቋሚ ሠራተኛ)</option>
-                <option value="TEMPORARY">Fixed-Term Project Contract (ኮንትራት)</option>
-                <option value="CASUAL">Casual / Daily Worker (ቀን ሠራተኛ)</option>
-                <option value="APPRENTICE">Graduate Apprentice (ተለማማጅ)</option>
-              </select>
+                onChange={setEmploymentType}
+                options={[
+                  { value: "PERMANENT", label: "Permanent Staff (ቋሚ ሠራተኛ)" },
+                  { value: "TEMPORARY", label: "Fixed-Term Project Contract (ኮንትራት)" },
+                  { value: "CASUAL", label: "Casual / Daily Worker (ቀን ሠራተኛ)" },
+                  { value: "APPRENTICE", label: "Graduate Apprentice (ተለማማጅ)" },
+                ]}
+              />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                 Salary Grade Band (የደመወዝ ደረጃ) *
               </label>
-              <select
+              <SearchableSelect
+                size="sm"
+                clearable={false}
+                allowCustom={false}
+                required
+                placeholder="Select salary grade..."
+                searchPlaceholder="Search grade..."
                 value={selectedGradeCode}
-                onChange={(e) => handleGradeChange(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500 font-semibold"
-              >
-                {salaryGrades.map((g) => (
-                  <option key={g.id} value={g.code}>
-                    {g.code} ({g.minBasicSalary.toLocaleString()} - {g.maxBasicSalary.toLocaleString()} ETB)
-                  </option>
-                ))}
-              </select>
+                onChange={handleGradeChange}
+                options={salaryGrades.map((g) => ({
+                  value: g.code,
+                  label: `${g.code} (${g.minBasicSalary.toLocaleString()} - ${g.maxBasicSalary.toLocaleString()} ETB)`,
+                }))}
+              />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                 Salary Step Scale (የእርከን ደረጃ) *
               </label>
-              <select
+              <SearchableSelect
+                size="sm"
+                clearable={false}
+                allowCustom={false}
+                required
+                placeholder="Select salary step..."
+                searchPlaceholder="Search step..."
                 value={selectedScale}
-                onChange={(e) => handleStepChange(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500 font-semibold"
-              >
-                {STEP_SCALE_OPTIONS.map((s) => (
-                  <option key={s.step} value={s.step}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
+                onChange={handleStepChange}
+                options={STEP_SCALE_OPTIONS.map((s) => ({
+                  value: s.step,
+                  label: s.label,
+                }))}
+              />
             </div>
           </div>
 
@@ -804,17 +828,19 @@ export function NewEmployeeClientView({
               <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                 Primary Project Site / Deployment Base
               </label>
-              <select
+              <SearchableSelect
+                size="sm"
+                clearable={false}
+                allowCustom={false}
+                placeholder="Select work location..."
+                searchPlaceholder="Search project site..."
                 value={selectedLocation}
-                onChange={(e) => setSelectedLocation(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500 font-semibold"
-              >
-                {workLocations.map((l) => (
-                  <option key={l.id} value={l.name}>
-                    {l.code} • {l.name}
-                  </option>
-                ))}
-              </select>
+                onChange={setSelectedLocation}
+                options={workLocations.map((l) => ({
+                  value: l.name,
+                  label: `${l.code} • ${l.name}`,
+                }))}
+              />
             </div>
 
             <EthiopianDatePicker
@@ -1118,18 +1144,23 @@ export function NewEmployeeClientView({
               <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                 Disbursement Bank Name
               </label>
-              <select
+              <SearchableSelect
+                size="sm"
+                clearable={false}
+                allowCustom
+                placeholder="Select bank..."
+                searchPlaceholder="Search or type bank name..."
                 value={bankName}
-                onChange={(e) => setBankName(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-amber-500 font-semibold"
-              >
-                <option value="Commercial Bank of Ethiopia (CBE)">Commercial Bank of Ethiopia (CBE)</option>
-                <option value="Awash Bank">Awash Bank</option>
-                <option value="Dashen Bank">Dashen Bank</option>
-                <option value="Bank of Abyssinia">Bank of Abyssinia</option>
-                <option value="Hibret Bank">Hibret Bank</option>
-                <option value="Cooperative Bank of Oromia">Cooperative Bank of Oromia</option>
-              </select>
+                onChange={setBankName}
+                options={[
+                  { value: "Commercial Bank of Ethiopia (CBE)", label: "Commercial Bank of Ethiopia (CBE)" },
+                  { value: "Awash Bank", label: "Awash Bank" },
+                  { value: "Dashen Bank", label: "Dashen Bank" },
+                  { value: "Bank of Abyssinia", label: "Bank of Abyssinia" },
+                  { value: "Hibret Bank", label: "Hibret Bank" },
+                  { value: "Cooperative Bank of Oromia", label: "Cooperative Bank of Oromia" },
+                ]}
+              />
             </div>
 
             <div>
@@ -1186,19 +1217,24 @@ export function NewEmployeeClientView({
               <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                 Highest Education Level
               </label>
-              <select
+              <SearchableSelect
+                size="sm"
+                clearable={false}
+                allowCustom
+                placeholder="Select education level..."
+                searchPlaceholder="Search education level..."
                 value={educationLevel}
-                onChange={(e) => setEducationLevel(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500 font-semibold"
-              >
-                <option value="PhD">Doctorate (PhD)</option>
-                <option value="MSc Degree">Master of Science (MSc)</option>
-                <option value="BSc Degree">Bachelor of Science (BSc)</option>
-                <option value="BA Degree">Bachelor of Arts (BA)</option>
-                <option value="Advanced Diploma">Advanced College Diploma</option>
-                <option value="TVET Level IV">TVET Level IV Certificate</option>
-                <option value="High School">High School Complete (Grade 12)</option>
-              </select>
+                onChange={setEducationLevel}
+                options={[
+                  { value: "PhD", label: "Doctorate (PhD)" },
+                  { value: "MSc Degree", label: "Master of Science (MSc)" },
+                  { value: "BSc Degree", label: "Bachelor of Science (BSc)" },
+                  { value: "BA Degree", label: "Bachelor of Arts (BA)" },
+                  { value: "Advanced Diploma", label: "Advanced College Diploma" },
+                  { value: "TVET Level IV", label: "TVET Level IV Certificate" },
+                  { value: "High School", label: "High School Complete (Grade 12)" },
+                ]}
+              />
             </div>
 
             <div>

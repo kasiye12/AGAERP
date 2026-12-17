@@ -23,6 +23,7 @@ import {
   Landmark,
 } from "lucide-react";
 import { LoanType, LoanStatus, InstallmentStatus } from "@/lib/loanEnums";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 import {
   ETHIOPIAN_PAYROLL_MONTHS,
   ETHIOPIAN_PAYROLL_YEARS,
@@ -190,19 +191,20 @@ export function NewLoanModal({
             <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
               Select Employee (ሠራተኛ ምረጥ) *
             </label>
-            <select
-              value={employeeId}
-              onChange={(e) => setEmployeeId(e.target.value)}
-              className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium"
+            <SearchableSelect
               required
-            >
-              <option value="">-- Choose Employee / ሠራተኛ ይምረጡ --</option>
-              {employees.map((emp) => (
-                <option key={emp.id} value={emp.id}>
-                  [{emp.employeeCode}] {emp.nameAmharic || `${emp.firstName} ${emp.lastName}`} - {emp.department} {emp.project ? `(${emp.project.name})` : ""}
-                </option>
-              ))}
-            </select>
+              size="sm"
+              allowCustom={false}
+              value={employeeId}
+              onChange={(val) => setEmployeeId(val)}
+              placeholder="-- Search Employee / ሠራተኛ ይምረጡ --"
+              searchPlaceholder="Search employee code, name, dept..."
+              options={employees.map((emp) => ({
+                value: emp.id,
+                label: `[${emp.employeeCode}] ${emp.nameAmharic || `${emp.firstName} ${emp.lastName}`}`,
+                subLabel: `${emp.department}${emp.project ? ` (${emp.project.name})` : ""}`,
+              }))}
+            />
           </div>
 
           {/* Selected Employee Info Box */}
@@ -1029,21 +1031,24 @@ export function RecordRepaymentModal({
             <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
               Select Loan *
             </label>
-            <select
-              value={loanId}
-              onChange={(e) => setLoanId(e.target.value)}
-              className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium"
+            <SearchableSelect
               required
-            >
-              <option value="">-- Choose Active Loan --</option>
-              {loans
+              size="sm"
+              allowCustom={false}
+              value={loanId}
+              onChange={(val) => setLoanId(val)}
+              placeholder="-- Search Active Loan --"
+              searchPlaceholder="Search loan number or borrower name..."
+              options={loans
                 .filter((l) => l.status === "ACTIVE")
-                .map((l) => (
-                  <option key={l.id} value={l.id}>
-                    [{l.loanNo}] {l.employee?.nameAmharic || `${l.employee?.firstName} ${l.employee?.lastName}`} - Outstanding: ETB {Number(l.outstandingBalance).toLocaleString()}
-                  </option>
-                ))}
-            </select>
+                .map((l) => ({
+                  value: l.id,
+                  label: `[${l.loanNo}] ${l.employee?.nameAmharic || `${l.employee?.firstName} ${l.employee?.lastName}`}`,
+                  subLabel: `Outstanding: ETB ${Number(l.outstandingBalance).toLocaleString()}`,
+                  badge: "ACTIVE",
+                  badgeColor: "emerald" as const,
+                }))}
+            />
           </div>
 
           {targetLoan && (

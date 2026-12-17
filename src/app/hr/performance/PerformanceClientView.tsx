@@ -34,6 +34,7 @@ import {
   EditPerformanceAppraisalModal,
   PerformanceEmployeeOption,
 } from "./PerformanceModals";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 import {
   PerformanceAppraisalModal,
   PerformanceAppraisalData,
@@ -384,41 +385,60 @@ export default function PerformanceClientView({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <select
-                value={ratingFilter}
-                onChange={(e) => setRatingFilter(e.target.value)}
-                className="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-purple-500"
-              >
-                <option value="ALL">All Rating Tiers</option>
-                <option value="OUTSTANDING">Outstanding (4.5 - 5.0)</option>
-                <option value="VERY_GOOD">Very Good (3.8 - 4.4)</option>
-                <option value="SATISFACTORY">Satisfactory (3.0 - 3.7)</option>
-                <option value="NEEDS_IMPROVEMENT">Needs Improvement (2.0 - 2.9)</option>
-                <option value="UNSATISFACTORY">Unsatisfactory (&lt; 2.0)</option>
-              </select>
+              <div className="w-52">
+                <SearchableSelect
+                  size="sm"
+                  allowCustom={false}
+                  clearable={false}
+                  value={ratingFilter}
+                  onChange={(val) => setRatingFilter(val || "ALL")}
+                  placeholder="All Rating Tiers"
+                  searchPlaceholder="Search rating tier..."
+                  options={[
+                    { value: "ALL", label: "All Rating Tiers" },
+                    { value: "OUTSTANDING", label: "Outstanding (4.5 - 5.0)" },
+                    { value: "VERY_GOOD", label: "Very Good (3.8 - 4.4)" },
+                    { value: "SATISFACTORY", label: "Satisfactory (3.0 - 3.7)" },
+                    { value: "NEEDS_IMPROVEMENT", label: "Needs Improvement (2.0 - 2.9)" },
+                    { value: "UNSATISFACTORY", label: "Unsatisfactory (< 2.0)" },
+                  ]}
+                />
+              </div>
 
-              <select
-                value={departmentFilter}
-                onChange={(e) => setDepartmentFilter(e.target.value)}
-                className="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-purple-500"
-              >
-                <option value="ALL">All Departments</option>
-                {departments.map((d) => (
-                  <option key={d} value={d}>{d}</option>
-                ))}
-              </select>
+              <div className="w-48">
+                <SearchableSelect
+                  size="sm"
+                  allowCustom={false}
+                  clearable={false}
+                  value={departmentFilter}
+                  onChange={(val) => setDepartmentFilter(val || "ALL")}
+                  placeholder="All Departments"
+                  searchPlaceholder="Search department..."
+                  options={[
+                    { value: "ALL", label: "All Departments" },
+                    ...departments.map((d) => ({ value: d, label: d })),
+                  ]}
+                />
+              </div>
 
-              <select
-                value={cycleFilter}
-                onChange={(e) => setCycleFilter(e.target.value)}
-                className="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-purple-500"
-              >
-                <option value="ALL">All Cycles</option>
-                <option value="ANNUAL">Annual</option>
-                <option value="MID_YEAR">Mid-Year</option>
-                <option value="PROBATION">Probation</option>
-                <option value="QUARTERLY">Quarterly</option>
-              </select>
+              <div className="w-40">
+                <SearchableSelect
+                  size="sm"
+                  allowCustom={false}
+                  clearable={false}
+                  value={cycleFilter}
+                  onChange={(val) => setCycleFilter(val || "ALL")}
+                  placeholder="All Cycles"
+                  searchPlaceholder="Search cycle..."
+                  options={[
+                    { value: "ALL", label: "All Cycles" },
+                    { value: "ANNUAL", label: "Annual" },
+                    { value: "MID_YEAR", label: "Mid-Year" },
+                    { value: "PROBATION", label: "Probation" },
+                    { value: "QUARTERLY", label: "Quarterly" },
+                  ]}
+                />
+              </div>
             </div>
           </div>
 

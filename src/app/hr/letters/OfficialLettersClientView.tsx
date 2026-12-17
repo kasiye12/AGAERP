@@ -33,6 +33,7 @@ import {
   type LetterTemplate,
 } from "@/lib/hrLetterTemplates";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 
 export interface SerializedEmployee {
   id: string;
@@ -564,19 +565,26 @@ export function OfficialLettersClientView({
               />
             </div>
 
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <select
+            <div className="flex items-center gap-2 w-full sm:w-72">
+              <SearchableSelect
+                size="sm"
+                allowCustom={false}
+                clearable={false}
                 value={typeFilter}
-                onChange={(e) => setTypeFilter(e.target.value)}
-                className="text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="ALL">All TNT Letter Types ({TEMPLATES.length})</option>
-                {TEMPLATES.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.nameAm}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setTypeFilter(val || "ALL")}
+                placeholder={`All TNT Letter Types (${TEMPLATES.length})`}
+                searchPlaceholder="Search letter template..."
+                options={[
+                  { value: "ALL", label: `All TNT Letter Types (${TEMPLATES.length})` },
+                  ...TEMPLATES.map((t) => ({
+                    value: t.id,
+                    label: t.nameAm,
+                    subLabel: t.nameEn,
+                    badge: t.category,
+                    badgeColor: "blue" as const,
+                  })),
+                ]}
+              />
             </div>
           </div>
 
@@ -680,17 +688,22 @@ export function OfficialLettersClientView({
               <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
                 Letter Template (የደብዳቤው ዓይነት)
               </label>
-              <select
+              <SearchableSelect
+                size="sm"
+                allowCustom={false}
+                clearable={false}
                 value={selectedTemplateId}
-                onChange={(e) => handleTemplateChange(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium"
-              >
-                {TEMPLATES.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.nameAm} ({t.nameEn})
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => handleTemplateChange(val)}
+                placeholder="Select letter template..."
+                searchPlaceholder="Search template (Rehire, Warning, Experience...)..."
+                options={TEMPLATES.map((t) => ({
+                  value: t.id,
+                  label: t.nameAm,
+                  subLabel: t.nameEn,
+                  badge: t.category,
+                  badgeColor: "blue" as const,
+                }))}
+              />
             </div>
 
             {/* Employee Selector */}
@@ -698,19 +711,21 @@ export function OfficialLettersClientView({
               <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
                 Select Employee (ሠራተኛውን ይምረጡ)
               </label>
-              <select
+              <SearchableSelect
+                size="sm"
+                allowCustom={false}
                 value={selectedEmpId}
-                onChange={(e) => handleEmployeeChange(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium"
-              >
-                <option value="">-- Non-Employee / Candidate / Manual Recipient --</option>
-                {employees.map((emp) => (
-                  <option key={emp.id} value={emp.id}>
-                    {emp.employeeCode} - {emp.nameAmharic || `${emp.firstName} ${emp.lastName}`} (
-                    {emp.position})
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => handleEmployeeChange(val)}
+                placeholder="-- Non-Employee / Candidate / Manual Recipient --"
+                searchPlaceholder="Search employee code, Amharic/English name, role..."
+                options={employees.map((emp) => ({
+                  value: emp.id,
+                  label: `${emp.employeeCode} - ${emp.nameAmharic || `${emp.firstName} ${emp.lastName}`}`,
+                  subLabel: `${emp.position} • ${emp.department}`,
+                  badge: emp.status,
+                  badgeColor: emp.status === "ACTIVE" ? ("emerald" as const) : ("amber" as const),
+                }))}
+              />
             </div>
 
             {/* Reference Number & Ethiopian Date */}
@@ -785,41 +800,35 @@ export function OfficialLettersClientView({
                 <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
                   Position (የስራ መደብ)
                 </label>
-                <select
+                <SearchableSelect
+                  size="sm"
+                  allowCustom={true}
                   value={selectedPosition}
-                  onChange={(e) => {
-                    setSelectedPosition(e.target.value);
-                    handleRegenerateWithCalc({ position: e.target.value });
+                  onChange={(val) => {
+                    setSelectedPosition(val);
+                    handleRegenerateWithCalc({ position: val });
                   }}
-                  className="w-full px-2.5 py-2 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-[11px]"
-                >
-                  <option value="">-- Select Position --</option>
-                  {positionOptions.map((pos) => (
-                    <option key={pos} value={pos}>
-                      {pos}
-                    </option>
-                  ))}
-                </select>
+                  placeholder="-- Select Position --"
+                  searchPlaceholder="Search position..."
+                  options={positionOptions.map((pos) => ({ value: pos, label: pos }))}
+                />
               </div>
               <div>
                 <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
                   Department (መምሪያ)
                 </label>
-                <select
+                <SearchableSelect
+                  size="sm"
+                  allowCustom={true}
                   value={selectedDepartment}
-                  onChange={(e) => {
-                    setSelectedDepartment(e.target.value);
-                    handleRegenerateWithCalc({ department: e.target.value });
+                  onChange={(val) => {
+                    setSelectedDepartment(val);
+                    handleRegenerateWithCalc({ department: val });
                   }}
-                  className="w-full px-2.5 py-2 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-[11px]"
-                >
-                  <option value="">-- Select Department --</option>
-                  {departmentOptions.map((dept) => (
-                    <option key={dept} value={dept}>
-                      {dept}
-                    </option>
-                  ))}
-                </select>
+                  placeholder="-- Select Department --"
+                  searchPlaceholder="Search department..."
+                  options={departmentOptions.map((dept) => ({ value: dept, label: dept }))}
+                />
               </div>
               <div>
                 <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">

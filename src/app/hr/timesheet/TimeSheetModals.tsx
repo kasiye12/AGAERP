@@ -28,6 +28,7 @@ import {
   calculateRegularHourlyRate,
 } from "@/lib/statutoryOvertime";
 import { formatBirrInWordsEn, formatBirrInWordsAm } from "@/lib/amountInWords";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 import {
   ETHIOPIAN_PAYROLL_MONTHS,
   ETHIOPIAN_PAYROLL_YEARS,
@@ -204,35 +205,40 @@ export function RecordTimeSheetModal({
                     <label className="font-semibold text-slate-700 dark:text-slate-300">
                       Select Appointee Worker *
                     </label>
-                    <select
+                    <SearchableSelect
+                      required
+                      size="sm"
+                      allowCustom={false}
                       value={selectedEmployeeId}
-                      onChange={(e) => setSelectedEmployeeId(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 font-sans"
-                    >
-                      {employees.map((emp) => (
-                        <option key={emp.id} value={emp.id}>
-                          {emp.firstName} {emp.lastName} ({emp.employeeCode}) — {emp.position}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => setSelectedEmployeeId(val)}
+                      placeholder="-- Search Appointee Worker --"
+                      searchPlaceholder="Search name, code, position..."
+                      options={employees.map((emp) => ({
+                        value: emp.id,
+                        label: `${emp.firstName} ${emp.lastName} (${emp.employeeCode})`,
+                        subLabel: emp.position,
+                      }))}
+                    />
                   </div>
 
                   <div className="space-y-1">
                     <label className="font-semibold text-slate-700 dark:text-slate-300">
                       Project Assignment Site
                     </label>
-                    <select
+                    <SearchableSelect
+                      size="sm"
+                      allowCustom={false}
                       value={selectedProjectId}
-                      onChange={(e) => setSelectedProjectId(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500"
-                    >
-                      <option value="">General Corporate / Central Workshop</option>
-                      {projects.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name} ({p.code})
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => setSelectedProjectId(val)}
+                      placeholder="General Corporate / Central Workshop"
+                      searchPlaceholder="Search project name or code..."
+                      options={projects.map((p) => ({
+                        value: p.id,
+                        label: p.name,
+                        badge: p.code,
+                        badgeColor: "blue" as const,
+                      }))}
+                    />
                   </div>
                 </div>
 

@@ -38,6 +38,7 @@ import {
 import { CompanyLetterhead, LetterheadSettings } from "@/components/common/CompanyLetterhead";
 import { useCompanySettings } from "@/components/common/useCompanySettings";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 
 export interface ProjectOption {
   id: string;
@@ -532,18 +533,19 @@ export function NewDailyManpowerModal({
               <label className="block text-[11px] font-bold text-gray-700 dark:text-gray-300 mb-1">
                 Project Site (የስራ ቦታ) *
               </label>
-              <select
-                value={projectId}
-                onChange={(e) => setProjectId(e.target.value)}
+              <SearchableSelect
+                size="sm"
+                clearable={false}
+                allowCustom={false}
                 required
-                className="w-full text-xs px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-              >
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    [{p.code}] {p.name}
-                  </option>
-                ))}
-              </select>
+                searchPlaceholder="Search project code or name..."
+                value={projectId}
+                onChange={setProjectId}
+                options={projects.map((p) => ({
+                  value: p.id,
+                  label: `[${p.code}] ${p.name}`,
+                }))}
+              />
             </div>
 
             <div>
@@ -566,15 +568,19 @@ export function NewDailyManpowerModal({
               <label className="block text-[11px] font-bold text-gray-700 dark:text-gray-300 mb-1">
                 Shift Type (የስራ ፈረቃ)
               </label>
-              <select
+              <SearchableSelect
+                size="sm"
+                clearable={false}
+                allowCustom={false}
+                searchPlaceholder="Search shift..."
                 value={shiftType}
-                onChange={(e) => setShiftType(e.target.value)}
-                className="w-full text-xs px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="DAY_SHIFT">Day Shift (07:00 - 17:00)</option>
-                <option value="NIGHT_SHIFT">Night Shift (18:00 - 05:00)</option>
-                <option value="EXTENDED_OVERTIME">Extended Overtime</option>
-              </select>
+                onChange={setShiftType}
+                options={[
+                  { value: "DAY_SHIFT", label: "Day Shift (07:00 - 17:00)" },
+                  { value: "NIGHT_SHIFT", label: "Night Shift (18:00 - 05:00)" },
+                  { value: "EXTENDED_OVERTIME", label: "Extended Overtime" },
+                ]}
+              />
             </div>
 
             <div>

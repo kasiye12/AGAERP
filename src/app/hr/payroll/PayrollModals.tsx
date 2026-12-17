@@ -11,6 +11,7 @@ import {
   applyBulkAdditionalPayment,
   createPerDiemClaim,
 } from "./actions";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 import {
   Calculator,
   CheckCircle,
@@ -1129,36 +1130,43 @@ export function BulkAdditionalPaymentModal({
                   <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
                     Filter by Project
                   </label>
-                  <select
+                  <SearchableSelect
+                    size="sm"
+                    allowCustom={false}
+                    clearable={false}
                     value={selectedProject}
-                    onChange={(e) => setSelectedProject(e.target.value)}
-                    className="w-full px-3 py-1.5 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
-                  >
-                    <option value="ALL">All Projects ({projects.length})</option>
-                    {projects.map((p) => (
-                      <option key={p.id} value={p.name}>
-                        {p.code} - {p.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setSelectedProject(val || "ALL")}
+                    placeholder={`All Projects (${projects.length})`}
+                    searchPlaceholder="Search project code or name..."
+                    options={[
+                      { value: "ALL", label: `All Projects (${projects.length})` },
+                      ...projects.map((p) => ({
+                        value: p.name,
+                        label: p.name,
+                        badge: p.code,
+                        badgeColor: "blue" as const,
+                      })),
+                    ]}
+                  />
                 </div>
 
                 <div>
                   <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
                     Filter by Department
                   </label>
-                  <select
+                  <SearchableSelect
+                    size="sm"
+                    allowCustom={false}
+                    clearable={false}
                     value={selectedDept}
-                    onChange={(e) => setSelectedDept(e.target.value)}
-                    className="w-full px-3 py-1.5 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
-                  >
-                    <option value="ALL">All Departments</option>
-                    {departments.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setSelectedDept(val || "ALL")}
+                    placeholder="All Departments"
+                    searchPlaceholder="Search department..."
+                    options={[
+                      { value: "ALL", label: "All Departments" },
+                      ...departments.map((d) => ({ value: d, label: d })),
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -2264,35 +2272,39 @@ export function CreatePerDiemClaimModal({
                   <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
                     Employee *
                   </label>
-                  <select
+                  <SearchableSelect
                     required
+                    size="sm"
+                    allowCustom={false}
                     value={employeeId}
-                    onChange={(e) => setEmployeeId(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
-                  >
-                    {employees.map((emp) => (
-                      <option key={emp.id} value={emp.id}>
-                        {emp.employeeCode} • {emp.name} ({emp.position})
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setEmployeeId(val)}
+                    placeholder="-- Search Employee --"
+                    searchPlaceholder="Search employee code, name, position..."
+                    options={employees.map((emp) => ({
+                      value: emp.id,
+                      label: `${emp.employeeCode} • ${emp.name}`,
+                      subLabel: emp.position,
+                    }))}
+                  />
                 </div>
                 <div>
                   <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
                     Assigned Project Site
                   </label>
-                  <select
+                  <SearchableSelect
+                    size="sm"
+                    allowCustom={false}
                     value={projectId}
-                    onChange={(e) => setProjectId(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
-                  >
-                    <option value="">Employee Default / Head Office</option>
-                    {projects.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.code} — {p.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setProjectId(val)}
+                    placeholder="Employee Default / Head Office"
+                    searchPlaceholder="Search project..."
+                    options={projects.map((p) => ({
+                      value: p.id,
+                      label: p.name,
+                      badge: p.code,
+                      badgeColor: "blue" as const,
+                    }))}
+                  />
                 </div>
               </div>
 

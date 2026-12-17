@@ -32,6 +32,7 @@ import {
   CheckSquare,
   Landmark,
 } from "lucide-react";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 import {
   buildOF019ClearanceExcelXml,
   downloadStyledExcelFile,
@@ -690,33 +691,36 @@ export function OF019ClientView({ initialRecords, projects }: Props) {
           </div>
 
           <div>
-            <select
+            <SearchableSelect
+              size="sm"
+              clearable={false}
+              allowCustom={false}
+              searchPlaceholder="Search project code or name..."
               value={selectedProject}
-              onChange={(e) => setSelectedProject(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium"
-            >
-              <option value="ALL">All Projects ({projects.length})</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.code} - {p.name}
-                </option>
-              ))}
-            </select>
+              onChange={setSelectedProject}
+              options={[
+                { value: "ALL", label: `All Projects (${projects.length})` },
+                ...projects.map((p) => ({
+                  value: p.id,
+                  label: `${p.code} - ${p.name}`,
+                })),
+              ]}
+            />
           </div>
 
           <div>
-            <select
+            <SearchableSelect
+              size="sm"
+              clearable={false}
+              allowCustom={false}
+              searchPlaceholder="Search department..."
               value={selectedDept}
-              onChange={(e) => setSelectedDept(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium"
-            >
-              <option value="ALL">All Departments ({departments.length})</option>
-              {departments.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
+              onChange={setSelectedDept}
+              options={[
+                { value: "ALL", label: `All Departments (${departments.length})` },
+                ...departments.map((d) => ({ value: d, label: d })),
+              ]}
+            />
           </div>
         </div>
       </div>

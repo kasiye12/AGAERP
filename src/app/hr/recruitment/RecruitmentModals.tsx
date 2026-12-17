@@ -29,6 +29,7 @@ import {
   ShieldCheck,
   AlertTriangle,
 } from "lucide-react";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 
 const DEPARTMENTS = [
   "Engineering",
@@ -77,6 +78,8 @@ export function NewJobPostingModal({
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [department, setDepartment] = useState(DEPARTMENTS[0]);
+  const [status, setStatus] = useState("OPEN");
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -153,17 +156,16 @@ export function NewJobPostingModal({
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Functional Department *
                   </label>
-                  <select
+                  <SearchableSelect
                     name="department"
+                    clearable={false}
+                    allowCustom
                     required
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-                  >
-                    {DEPARTMENTS.map((dept) => (
-                      <option key={dept} value={dept}>
-                        {dept}
-                      </option>
-                    ))}
-                  </select>
+                    searchPlaceholder="Search department..."
+                    value={department}
+                    onChange={setDepartment}
+                    options={DEPARTMENTS.map((dept) => ({ value: dept, label: dept }))}
+                  />
                 </div>
 
                 <div>
@@ -194,14 +196,18 @@ export function NewJobPostingModal({
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Requisition Status
                   </label>
-                  <select
+                  <SearchableSelect
                     name="status"
-                    defaultValue="OPEN"
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="OPEN">OPEN (Accepting Applications)</option>
-                    <option value="CLOSED">CLOSED (Evaluation Only)</option>
-                  </select>
+                    clearable={false}
+                    allowCustom={false}
+                    searchPlaceholder="Search status..."
+                    value={status}
+                    onChange={setStatus}
+                    options={[
+                      { value: "OPEN", label: "OPEN (Accepting Applications)" },
+                      { value: "CLOSED", label: "CLOSED (Evaluation Only)" },
+                    ]}
+                  />
                 </div>
 
                 <div className="md:col-span-2">
@@ -265,6 +271,8 @@ export function EditJobPostingModal({
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [department, setDepartment] = useState(job.department || DEPARTMENTS[0]);
+  const [status, setStatus] = useState(job.status || "OPEN");
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -346,18 +354,16 @@ export function EditJobPostingModal({
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Department *
                   </label>
-                  <select
+                  <SearchableSelect
                     name="department"
-                    defaultValue={job.department}
+                    clearable={false}
+                    allowCustom
                     required
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-                  >
-                    {DEPARTMENTS.map((dept) => (
-                      <option key={dept} value={dept}>
-                        {dept}
-                      </option>
-                    ))}
-                  </select>
+                    searchPlaceholder="Search department..."
+                    value={department}
+                    onChange={setDepartment}
+                    options={DEPARTMENTS.map((dept) => ({ value: dept, label: dept }))}
+                  />
                 </div>
 
                 <div>
@@ -389,15 +395,19 @@ export function EditJobPostingModal({
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Status
                   </label>
-                  <select
+                  <SearchableSelect
                     name="status"
-                    defaultValue={job.status}
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="OPEN">OPEN (Accepting Applications)</option>
-                    <option value="CLOSED">CLOSED (Evaluation Only)</option>
-                    <option value="CANCELLED">CANCELLED</option>
-                  </select>
+                    clearable={false}
+                    allowCustom={false}
+                    searchPlaceholder="Search status..."
+                    value={status}
+                    onChange={setStatus}
+                    options={[
+                      { value: "OPEN", label: "OPEN (Accepting Applications)" },
+                      { value: "CLOSED", label: "CLOSED (Evaluation Only)" },
+                      { value: "CANCELLED", label: "CANCELLED" },
+                    ]}
+                  />
                 </div>
 
                 <div className="md:col-span-2">
@@ -463,6 +473,7 @@ export function NewApplicantModal({
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [jobPostingId, setJobPostingId] = useState(defaultJobId || (jobs[0] ? jobs[0].id : ""));
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -525,18 +536,21 @@ export function NewApplicantModal({
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Target Job Requisition *
                 </label>
-                <select
+                <SearchableSelect
                   name="jobPostingId"
-                  defaultValue={defaultJobId || (jobs[0] ? jobs[0].id : "")}
+                  clearable={false}
+                  allowCustom={false}
                   required
-                  className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500"
-                >
-                  {jobs.map((j) => (
-                    <option key={j.id} value={j.id}>
-                      {j.title} ({j.department})
-                    </option>
-                  ))}
-                </select>
+                  placeholder="Select job requisition..."
+                  searchPlaceholder="Search requisition title or department..."
+                  value={jobPostingId}
+                  onChange={setJobPostingId}
+                  options={jobs.map((j) => ({
+                    value: j.id,
+                    label: j.title,
+                    subLabel: j.department,
+                  }))}
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
@@ -776,6 +790,8 @@ export function OnboardApplicantModal({
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [onboardDept, setOnboardDept] = useState(applicant.jobPosting?.department || "Engineering");
+  const [onboardEmpType, setOnboardEmpType] = useState("PERMANENT");
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -862,15 +878,19 @@ export function OnboardApplicantModal({
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Employment Modality *
                   </label>
-                  <select
+                  <SearchableSelect
                     name="employmentType"
-                    defaultValue="PERMANENT"
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500"
-                  >
-                    <option value="PERMANENT">PERMANENT (Indefinite Contract)</option>
-                    <option value="TEMPORARY">TEMPORARY (Project Fixed-Term)</option>
-                    <option value="APPRENTICE">APPRENTICE (Technical Graduate)</option>
-                  </select>
+                    clearable={false}
+                    allowCustom={false}
+                    searchPlaceholder="Search employment modality..."
+                    value={onboardEmpType}
+                    onChange={setOnboardEmpType}
+                    options={[
+                      { value: "PERMANENT", label: "PERMANENT (Indefinite Contract)" },
+                      { value: "TEMPORARY", label: "TEMPORARY (Project Fixed-Term)" },
+                      { value: "APPRENTICE", label: "APPRENTICE (Technical Graduate)" },
+                    ]}
+                  />
                 </div>
 
                 <div>
@@ -903,18 +923,16 @@ export function OnboardApplicantModal({
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Assigned Department *
                   </label>
-                  <select
+                  <SearchableSelect
                     name="department"
-                    defaultValue={applicant.jobPosting?.department || "Engineering"}
+                    clearable={false}
+                    allowCustom
                     required
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500"
-                  >
-                    {DEPARTMENTS.map((dept) => (
-                      <option key={dept} value={dept}>
-                        {dept}
-                      </option>
-                    ))}
-                  </select>
+                    searchPlaceholder="Search department..."
+                    value={onboardDept}
+                    onChange={setOnboardDept}
+                    options={DEPARTMENTS.map((dept) => ({ value: dept, label: dept }))}
+                  />
                 </div>
 
                 <div>

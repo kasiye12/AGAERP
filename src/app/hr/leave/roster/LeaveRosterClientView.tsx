@@ -23,6 +23,7 @@ import {
   ArrowRight,
   Eye,
 } from "lucide-react";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 import {
   AddRosterEntryModal,
   PostponeLeaveModal,
@@ -337,44 +338,57 @@ export default function LeaveRosterClientView({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-              <select
-                value={selectedBatch}
-                onChange={(e) => setSelectedBatch(e.target.value)}
-                className="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium"
-              >
-                <option value="ALL">All Quarterly Batches</option>
-                {Object.values(STAGGERED_LEAVE_BATCHES).map((b) => (
-                  <option key={b.code} value={b.code}>
-                    {b.quarter} ({b.monthsEn})
-                  </option>
-                ))}
-              </select>
+              <div className="min-w-[180px]">
+                <SearchableSelect
+                  size="sm"
+                  clearable={false}
+                  allowCustom={false}
+                  searchPlaceholder="Search quarter batch..."
+                  value={selectedBatch}
+                  onChange={setSelectedBatch}
+                  options={[
+                    { value: "ALL", label: "All Quarterly Batches" },
+                    ...Object.values(STAGGERED_LEAVE_BATCHES).map((b) => ({
+                      value: b.code,
+                      label: `${b.quarter} (${b.monthsEn})`,
+                    })),
+                  ]}
+                />
+              </div>
 
-              <select
-                value={selectedDept}
-                onChange={(e) => setSelectedDept(e.target.value)}
-                className="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium"
-              >
-                <option value="ALL">All Departments</option>
-                {departments.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </select>
+              <div className="min-w-[190px]">
+                <SearchableSelect
+                  size="sm"
+                  clearable={false}
+                  allowCustom={false}
+                  searchPlaceholder="Search department..."
+                  value={selectedDept}
+                  onChange={setSelectedDept}
+                  options={[
+                    { value: "ALL", label: "All Departments" },
+                    ...departments.map((d) => ({ value: d, label: d })),
+                  ]}
+                />
+              </div>
 
-              <select
-                value={selectedStatus}
-                onChange={(e) => setSelectedStatus(e.target.value)}
-                className="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium"
-              >
-                <option value="ALL">All Statuses</option>
-                <option value="DRAFT_PROPOSED">DRAFT_PROPOSED</option>
-                <option value="SUPERVISOR_ENDORSED">SUPERVISOR_ENDORSED</option>
-                <option value="HR_APPROVED">HR_APPROVED</option>
-                <option value="POSTPONED">POSTPONED</option>
-                <option value="COMPLETED_TAKEN">COMPLETED_TAKEN</option>
-              </select>
+              <div className="min-w-[175px]">
+                <SearchableSelect
+                  size="sm"
+                  clearable={false}
+                  allowCustom={false}
+                  searchPlaceholder="Search status..."
+                  value={selectedStatus}
+                  onChange={setSelectedStatus}
+                  options={[
+                    { value: "ALL", label: "All Statuses" },
+                    { value: "DRAFT_PROPOSED", label: "DRAFT_PROPOSED" },
+                    { value: "SUPERVISOR_ENDORSED", label: "SUPERVISOR_ENDORSED" },
+                    { value: "HR_APPROVED", label: "HR_APPROVED" },
+                    { value: "POSTPONED", label: "POSTPONED" },
+                    { value: "COMPLETED_TAKEN", label: "COMPLETED_TAKEN" },
+                  ]}
+                />
+              </div>
             </div>
           </div>
 

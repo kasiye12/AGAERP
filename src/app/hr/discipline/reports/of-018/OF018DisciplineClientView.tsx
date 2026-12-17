@@ -33,6 +33,7 @@ import {
   buildOF018DisciplineExcelXml,
   downloadStyledExcelFile,
 } from "@/lib/styledExcelExport";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 
 export interface SerializedOF018DisciplineRecord {
   id: string;
@@ -398,31 +399,42 @@ export function OF018DisciplineClientView({
               />
             </div>
 
-            <select
-              value={sanctionFilter}
-              onChange={(e) => setSanctionFilter(e.target.value)}
-              className="px-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
-            >
-              <option value="ALL">All Sanction Tiers</option>
-              {Object.entries(STATUTORY_SANCTION_TIERS).map(([k, t]) => (
-                <option key={k} value={k}>
-                  {t.nameEn}
-                </option>
-              ))}
-            </select>
+            <div className="min-w-[190px]">
+              <SearchableSelect
+                size="sm"
+                clearable={false}
+                allowCustom={false}
+                searchPlaceholder="Search sanction tier..."
+                value={sanctionFilter}
+                onChange={setSanctionFilter}
+                options={[
+                  { value: "ALL", label: "All Sanction Tiers" },
+                  ...Object.entries(STATUTORY_SANCTION_TIERS).map(([k, t]) => ({
+                    value: k,
+                    label: t.nameEn,
+                  })),
+                ]}
+              />
+            </div>
 
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="ACTIVE">Active</option>
-              <option value="SANCTION_APPROVED">Sanction Approved</option>
-              <option value="PENDING_HEARING">Pending Hearing</option>
-              <option value="APPEALED">Appealed</option>
-              <option value="CLEARED_EXONERATED">Cleared / Exonerated</option>
-            </select>
+            <div className="min-w-[175px]">
+              <SearchableSelect
+                size="sm"
+                clearable={false}
+                allowCustom={false}
+                searchPlaceholder="Search status..."
+                value={statusFilter}
+                onChange={setStatusFilter}
+                options={[
+                  { value: "ALL", label: "All Statuses" },
+                  { value: "ACTIVE", label: "Active" },
+                  { value: "SANCTION_APPROVED", label: "Sanction Approved" },
+                  { value: "PENDING_HEARING", label: "Pending Hearing" },
+                  { value: "APPEALED", label: "Appealed" },
+                  { value: "CLEARED_EXONERATED", label: "Cleared / Exonerated" },
+                ]}
+              />
+            </div>
           </div>
         </div>
       </div>

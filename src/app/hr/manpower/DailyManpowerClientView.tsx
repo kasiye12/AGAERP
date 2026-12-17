@@ -38,6 +38,7 @@ import {
   BarChart3,
 } from "lucide-react";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 import {
   SerializedDailyManpowerReport,
   ProjectOption,
@@ -677,22 +678,25 @@ export default function DailyManpowerClientView({
               <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
                 <Building2 className="w-4 h-4" />
               </div>
-              <div>
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+              <div className="min-w-[230px]">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-0.5">
                   Project Filter
                 </label>
-                <select
+                <SearchableSelect
+                  size="sm"
+                  clearable={false}
+                  allowCustom={false}
+                  searchPlaceholder="Search project code or name..."
                   value={selectedProjectId}
-                  onChange={(e) => setSelectedProjectId(e.target.value)}
-                  className="text-xs px-3 py-1.5 rounded-lg bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-900 dark:text-white font-bold focus:ring-2 focus:ring-blue-500 cursor-pointer"
-                >
-                  <option value="ALL">All Projects (Enterprise-Wide)</option>
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      [{p.code}] {p.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSelectedProjectId}
+                  options={[
+                    { value: "ALL", label: "All Projects (Enterprise-Wide)" },
+                    ...projects.map((p) => ({
+                      value: p.id,
+                      label: `[${p.code}] ${p.name}`,
+                    })),
+                  ]}
+                />
               </div>
             </div>
 
@@ -770,20 +774,24 @@ export default function DailyManpowerClientView({
           {/* Right: Shift & Search Filters */}
           <div className="flex flex-wrap items-center gap-3">
             {/* Shift */}
-            <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+            <div className="min-w-[180px]">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-0.5">
                 Shift
               </label>
-              <select
+              <SearchableSelect
+                size="sm"
+                clearable={false}
+                allowCustom={false}
+                searchPlaceholder="Search shift..."
                 value={selectedShift}
-                onChange={(e) => setSelectedShift(e.target.value)}
-                className="text-xs px-3 py-1.5 rounded-lg bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-900 dark:text-white font-medium focus:ring-2 focus:ring-blue-500 cursor-pointer"
-              >
-                <option value="ALL">All Shifts</option>
-                <option value="DAY_SHIFT">Day Shift (07:00 - 17:00)</option>
-                <option value="NIGHT_SHIFT">Night Shift (18:00 - 05:00)</option>
-                <option value="EXTENDED_OVERTIME">Extended Overtime</option>
-              </select>
+                onChange={setSelectedShift}
+                options={[
+                  { value: "ALL", label: "All Shifts" },
+                  { value: "DAY_SHIFT", label: "Day Shift (07:00 - 17:00)" },
+                  { value: "NIGHT_SHIFT", label: "Night Shift (18:00 - 05:00)" },
+                  { value: "EXTENDED_OVERTIME", label: "Extended Overtime" },
+                ]}
+              />
             </div>
 
             {/* Search query */}
@@ -1008,18 +1016,21 @@ export default function DailyManpowerClientView({
           {/* Dossier quick selector when multiple filtered reports */}
           {filteredReports.length > 1 && (
             <div className="flex items-center gap-2">
-              <span className="text-gray-500 text-[11px]">Active Dossier:</span>
-              <select
-                value={activeReport?.id || ""}
-                onChange={(e) => setSelectedReportId(e.target.value)}
-                className="text-xs px-2.5 py-1 rounded bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-900 dark:text-white font-mono font-medium focus:ring-1 focus:ring-blue-500 cursor-pointer"
-              >
-                {filteredReports.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    [{r.projectCode}] {r.reportNumber} • {extractReportDateString(r.reportDate)} ({r.totalManpower} force)
-                  </option>
-                ))}
-              </select>
+              <span className="text-gray-500 text-[11px] shrink-0">Active Dossier:</span>
+              <div className="min-w-[280px]">
+                <SearchableSelect
+                  size="sm"
+                  clearable={false}
+                  allowCustom={false}
+                  searchPlaceholder="Search report number or project..."
+                  value={activeReport?.id || ""}
+                  onChange={setSelectedReportId}
+                  options={filteredReports.map((r) => ({
+                    value: r.id,
+                    label: `[${r.projectCode}] ${r.reportNumber} • ${extractReportDateString(r.reportDate)} (${r.totalManpower} force)`,
+                  }))}
+                />
+              </div>
             </div>
           )}
         </div>
@@ -2500,20 +2511,21 @@ export default function DailyManpowerClientView({
                 <label className="block text-[11px] font-bold text-gray-700 dark:text-gray-300 mb-1">
                   Project Site (የስራ ቦታ)
                 </label>
-                <select
+                <SearchableSelect
+                  size="sm"
+                  clearable={false}
+                  allowCustom={false}
+                  searchPlaceholder="Search project..."
                   value={rollupProjectId}
-                  onChange={(e) => {
-                    setRollupProjectId(e.target.value);
-                    fetchRollup(e.target.value, rollupStartDate, rollupEndDate);
+                  onChange={(val) => {
+                    setRollupProjectId(val);
+                    fetchRollup(val, rollupStartDate, rollupEndDate);
                   }}
-                  className="w-full text-xs px-3 py-2 rounded-lg bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-900 dark:text-white font-medium"
-                >
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      [{p.code}] {p.name}
-                    </option>
-                  ))}
-                </select>
+                  options={projects.map((p) => ({
+                    value: p.id,
+                    label: `[${p.code}] ${p.name}`,
+                  }))}
+                />
               </div>
 
               <div>

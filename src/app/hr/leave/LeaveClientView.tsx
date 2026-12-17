@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 import {
   Calendar,
   CalendarCheck,
@@ -427,45 +428,62 @@ export default function LeaveClientView({
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <select
-                value={leaveTypeFilter}
-                onChange={(e) => setLeaveTypeFilter(e.target.value)}
-                className="px-3 py-2 text-xs font-semibold rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="ALL">All Leave Classifications</option>
-                <option value="ANNUAL">ANNUAL (Art. 77: 16+ Days)</option>
-                <option value="SICK">SICK (Art. 85-86: Medical)</option>
-                <option value="MATERNITY">MATERNITY (Art. 88: 120 Days)</option>
-                <option value="PATERNITY">PATERNITY (Art. 81(2): 3 Days)</option>
-                <option value="FAMILY_EVENT">FAMILY_EVENT (Art. 81(1): 3 Days)</option>
-                <option value="CIVIC_DUTY">CIVIC_DUTY (Art. 82: Court/Civic)</option>
-                <option value="TRAINING">TRAINING (Art. 83: Approved)</option>
-                <option value="UNPAID">UNPAID (Art. 81(3))</option>
-              </select>
+              <div className="w-56">
+                <SearchableSelect
+                  size="sm"
+                  allowCustom={false}
+                  clearable={false}
+                  value={leaveTypeFilter}
+                  onChange={(val) => setLeaveTypeFilter(val || "ALL")}
+                  placeholder="All Leave Classifications"
+                  searchPlaceholder="Search leave type..."
+                  options={[
+                    { value: "ALL", label: "All Leave Classifications" },
+                    { value: "ANNUAL", label: "ANNUAL (Art. 77: 16+ Days)" },
+                    { value: "SICK", label: "SICK (Art. 85-86: Medical)" },
+                    { value: "MATERNITY", label: "MATERNITY (Art. 88: 120 Days)" },
+                    { value: "PATERNITY", label: "PATERNITY (Art. 81(2): 3 Days)" },
+                    { value: "FAMILY_EVENT", label: "FAMILY_EVENT (Art. 81(1): 3 Days)" },
+                    { value: "CIVIC_DUTY", label: "CIVIC_DUTY (Art. 82: Court/Civic)" },
+                    { value: "TRAINING", label: "TRAINING (Art. 83: Approved)" },
+                    { value: "UNPAID", label: "UNPAID (Art. 81(3))" },
+                  ]}
+                />
+              </div>
 
-              <select
-                value={departmentFilter}
-                onChange={(e) => setDepartmentFilter(e.target.value)}
-                className="px-3 py-2 text-xs font-semibold rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="ALL">All Departments</option>
-                {departments.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </select>
+              <div className="w-48">
+                <SearchableSelect
+                  size="sm"
+                  allowCustom={false}
+                  clearable={false}
+                  value={departmentFilter}
+                  onChange={(val) => setDepartmentFilter(val || "ALL")}
+                  placeholder="All Departments"
+                  searchPlaceholder="Search department..."
+                  options={[
+                    { value: "ALL", label: "All Departments" },
+                    ...departments.map((d) => ({ value: d, label: d })),
+                  ]}
+                />
+              </div>
 
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-3 py-2 text-xs font-semibold rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="ALL">All Statuses</option>
-                <option value="PENDING">PENDING</option>
-                <option value="APPROVED">APPROVED</option>
-                <option value="REJECTED">REJECTED</option>
-              </select>
+              <div className="w-40">
+                <SearchableSelect
+                  size="sm"
+                  allowCustom={false}
+                  clearable={false}
+                  value={statusFilter}
+                  onChange={(val) => setStatusFilter(val || "ALL")}
+                  placeholder="All Statuses"
+                  searchPlaceholder="Search status..."
+                  options={[
+                    { value: "ALL", label: "All Statuses" },
+                    { value: "PENDING", label: "PENDING" },
+                    { value: "APPROVED", label: "APPROVED" },
+                    { value: "REJECTED", label: "REJECTED" },
+                  ]}
+                />
+              </div>
             </div>
           </div>
 

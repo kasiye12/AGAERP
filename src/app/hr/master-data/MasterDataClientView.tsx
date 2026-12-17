@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 import {
   Building2,
   Briefcase,
@@ -909,32 +910,43 @@ export function MasterDataClientView({
 
             <div className="flex flex-wrap items-center gap-2">
               {/* Status Filter */}
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as any)}
-                className="px-3 py-2 text-xs rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-gray-200 font-semibold focus:outline-none cursor-pointer"
-              >
-                <option value="ALL">All Status</option>
-                <option value="ACTIVE">Active Only</option>
-                <option value="INACTIVE">Inactive Only</option>
-              </select>
+              <div className="min-w-[140px]">
+                <SearchableSelect
+                  size="sm"
+                  clearable={false}
+                  allowCustom={false}
+                  searchPlaceholder="Search status..."
+                  value={statusFilter}
+                  onChange={(val) => setStatusFilter(val as "ALL" | "ACTIVE" | "INACTIVE")}
+                  options={[
+                    { value: "ALL", label: "All Status" },
+                    { value: "ACTIVE", label: "Active Only" },
+                    { value: "INACTIVE", label: "Inactive Only" },
+                  ]}
+                />
+              </div>
 
               {/* Department Division Filter */}
               {activeTab === "departments" && (
-                <div className="flex items-center gap-1.5">
-                  <Filter className="w-3.5 h-3.5 text-gray-400" />
-                  <select
-                    value={divisionFilter}
-                    onChange={(e) => setDivisionFilter(e.target.value)}
-                    className="px-3 py-2 text-xs rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-gray-200 font-semibold focus:outline-none cursor-pointer"
-                  >
-                    <option value="ALL">All Divisions</option>
-                    {divisionFilterOptions.map((divName) => (
-                      <option key={divName} value={divName}>
-                        {divName}
-                      </option>
-                    ))}
-                  </select>
+                <div className="flex items-center gap-1.5 min-w-[220px]">
+                  <Filter className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                  <div className="flex-1">
+                    <SearchableSelect
+                      size="sm"
+                      clearable={false}
+                      allowCustom={false}
+                      searchPlaceholder="Search division..."
+                      value={divisionFilter}
+                      onChange={setDivisionFilter}
+                      options={[
+                        { value: "ALL", label: "All Divisions" },
+                        ...divisionFilterOptions.map((divName) => ({
+                          value: divName,
+                          label: divName,
+                        })),
+                      ]}
+                    />
+                  </div>
                 </div>
               )}
 

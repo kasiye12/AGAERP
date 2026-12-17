@@ -33,6 +33,7 @@ import {
   EmployeeModalData,
 } from "./EmployeeModals";
 import { TaxDrilldownModal } from "@/components/common/TaxDrilldownModal";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 
 export interface SerializedEmployee extends EmployeeModalData {
   disciplinaryCount: number;
@@ -320,46 +321,55 @@ export default function EmployeeDirectoryClient({
           </div>
 
           <div className="sm:w-56">
-            <select
+            <SearchableSelect
+              size="sm"
+              allowCustom={false}
+              clearable={false}
               value={divisionFilter}
-              onChange={(e) => setDivisionFilter(e.target.value)}
-              className="w-full px-3 py-2 text-xs font-semibold rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="ALL">All Corporate Divisions</option>
-              {divisions.map((div) => (
-                <option key={div} value={div}>
-                  {div}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setDivisionFilter(val || "ALL")}
+              placeholder="All Corporate Divisions"
+              searchPlaceholder="Search division..."
+              options={[
+                { value: "ALL", label: "All Corporate Divisions" },
+                ...divisions.map((div) => ({ value: div, label: div })),
+              ]}
+            />
           </div>
 
           <div className="sm:w-52">
-            <select
+            <SearchableSelect
+              size="sm"
+              allowCustom={false}
+              clearable={false}
               value={departmentFilter}
-              onChange={(e) => setDepartmentFilter(e.target.value)}
-              className="w-full px-3 py-2 text-xs font-semibold rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="ALL">All Departments ({departments.length})</option>
-              {departments.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setDepartmentFilter(val || "ALL")}
+              placeholder={`All Departments (${departments.length})`}
+              searchPlaceholder="Search department..."
+              options={[
+                { value: "ALL", label: `All Departments (${departments.length})` },
+                ...departments.map((d) => ({ value: d, label: d })),
+              ]}
+            />
           </div>
 
-          <div className="sm:w-36">
-            <select
+          <div className="sm:w-44">
+            <SearchableSelect
+              size="sm"
+              allowCustom={false}
+              clearable={false}
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full px-3 py-2 text-xs font-semibold rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="ACTIVE">ACTIVE</option>
-              <option value="ON_LEAVE">ON LEAVE</option>
-              <option value="TERMINATED">TERMINATED</option>
-            </select>
+              onChange={(val) => setStatusFilter(val || "ALL")}
+              placeholder="All Statuses"
+              searchPlaceholder="Search status..."
+              options={[
+                { value: "ALL", label: "All Statuses" },
+                { value: "ACTIVE", label: "ACTIVE" },
+                { value: "ON_LEAVE", label: "ON LEAVE" },
+                { value: "SUSPENDED", label: "SUSPENDED" },
+                { value: "ABSCONDED", label: "ABSCONDED" },
+                { value: "TERMINATED", label: "TERMINATED" },
+              ]}
+            />
           </div>
         </div>
       </div>

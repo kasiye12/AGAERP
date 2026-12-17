@@ -31,6 +31,7 @@ import {
   calculateMeritCompensation,
 } from "@/lib/performanceAppraisal";
 import { formatBirrInWordsEn, formatBirrInWordsAm } from "@/lib/amountInWords";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 import {
   createPerformanceAppraisal,
   updatePerformanceAppraisal,
@@ -210,17 +211,20 @@ export function NewAppraisalModal({
                     <label className="font-semibold text-slate-700 dark:text-slate-300">
                       Select Employee *
                     </label>
-                    <select
+                    <SearchableSelect
+                      required
+                      size="sm"
+                      allowCustom={false}
                       value={selectedEmployeeId}
-                      onChange={(e) => setSelectedEmployeeId(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-purple-500 font-sans"
-                    >
-                      {employees.map((emp) => (
-                        <option key={emp.id} value={emp.id}>
-                          {emp.firstName} {emp.lastName} ({emp.employeeCode}) — {emp.position} [{emp.department}]
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => setSelectedEmployeeId(val)}
+                      placeholder="-- Search Employee --"
+                      searchPlaceholder="Search name, code, position, dept..."
+                      options={employees.map((emp) => ({
+                        value: emp.id,
+                        label: `${emp.firstName} ${emp.lastName} (${emp.employeeCode})`,
+                        subLabel: `${emp.position} [${emp.department}]`,
+                      }))}
+                    />
                   </div>
 
                   <div className="space-y-1">

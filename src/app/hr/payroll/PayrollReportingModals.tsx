@@ -26,6 +26,7 @@ import {
   formatAmountInWordsEn,
 } from "@/lib/amountInWords";
 import { useCompanySettings } from "@/components/common/useCompanySettings";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 
 interface CompanyInfo {
   nameEn: string;
@@ -271,18 +272,22 @@ Signatories:
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1">
                   Destination Bank:
                 </label>
-                <select
+                <SearchableSelect
+                  size="sm"
+                  clearable={false}
+                  allowCustom
+                  searchPlaceholder="Search or type bank name..."
                   value={selectedBank}
-                  onChange={(e) => setSelectedBank(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold"
-                >
-                  <option value="Commercial Bank of Ethiopia (CBE)">Commercial Bank of Ethiopia (CBE)</option>
-                  <option value="Awash Bank S.C.">Awash Bank S.C.</option>
-                  <option value="Dashen Bank S.C.">Dashen Bank S.C.</option>
-                  <option value="Bank of Abyssinia">Bank of Abyssinia</option>
-                  <option value="Ethio Telecom Telebirr">Ethio Telecom Telebirr</option>
-                  <option value="All Commercial Banks">All Banks (Consolidated Advice)</option>
-                </select>
+                  onChange={setSelectedBank}
+                  options={[
+                    { value: "Commercial Bank of Ethiopia (CBE)", label: "Commercial Bank of Ethiopia (CBE)" },
+                    { value: "Awash Bank S.C.", label: "Awash Bank S.C." },
+                    { value: "Dashen Bank S.C.", label: "Dashen Bank S.C." },
+                    { value: "Bank of Abyssinia", label: "Bank of Abyssinia" },
+                    { value: "Ethio Telecom Telebirr", label: "Ethio Telecom Telebirr" },
+                    { value: "All Commercial Banks", label: "All Banks (Consolidated Advice)" },
+                  ]}
+                />
               </div>
 
               <div>

@@ -17,10 +17,13 @@ interface SearchableSelectProps {
   value: string;
   onChange: (value: string, selectedOption?: SelectOption) => void;
   placeholder?: string;
+  searchPlaceholder?: string;
   name?: string;
   required?: boolean;
   allowCustom?: boolean;
+  clearable?: boolean;
   disabled?: boolean;
+  size?: "sm" | "md";
   className?: string;
   buttonClassName?: string;
 }
@@ -30,10 +33,13 @@ export function SearchableSelect({
   value,
   onChange,
   placeholder = "Select or search...",
+  searchPlaceholder = "Type to search...",
   name,
   required = false,
   allowCustom = true,
+  clearable = true,
   disabled = false,
+  size = "md",
   className = "",
   buttonClassName = "",
 }: SearchableSelectProps) {
@@ -124,15 +130,28 @@ export function SearchableSelect({
 
   return (
     <div ref={containerRef} className={`relative w-full ${className}`}>
-      {/* Hidden input for Native Form Submissions */}
-      {name && <input type="hidden" name={name} value={value} required={required} />}
+      {/* Form value & native required guard */}
+      {name && <input type="hidden" name={name} value={value} />}
+      {required && (
+        <input
+          type="text"
+          tabIndex={-1}
+          aria-hidden="true"
+          required
+          value={value}
+          onChange={() => {}}
+          className="sr-only"
+        />
+      )}
 
       {/* Trigger Button */}
       <button
         type="button"
         disabled={disabled}
         onClick={() => setIsOpen(!isOpen)}
-        className={`w-full text-left px-3 py-2 text-sm bg-white dark:bg-slate-800 border rounded-lg flex items-center justify-between gap-2 transition-colors ${
+        className={`w-full text-left ${
+          size === "sm" ? "px-2.5 py-1.5 text-xs" : "px-3 py-2 text-sm"
+        } bg-white dark:bg-slate-800 border rounded-lg flex items-center justify-between gap-2 transition-colors ${
           isOpen
             ? "border-blue-500 ring-2 ring-blue-500/20"
             : "border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600"
@@ -172,7 +191,7 @@ export function SearchableSelect({
         </div>
 
         <div className="flex items-center gap-1 shrink-0 text-slate-400">
-          {value && !disabled && (
+          {value && clearable && !disabled && (
             <span
               role="button"
               tabIndex={0}
@@ -197,7 +216,7 @@ export function SearchableSelect({
 
       {/* Dropdown Popover */}
       {isOpen && (
-        <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-100">
+        <div className="absolute left-0 right-0 top-full mt-1.5 z-50 min-w-[240px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-100">
           {/* Search Header */}
           <div className="p-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50">
             <div className="relative">
@@ -207,7 +226,19 @@ export function SearchableSelect({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Type to search name, plate, code..."
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    setIsOpen(false);
+                  } else if (e.key === "Enter") {
+                    e.preventDefault();
+                    if (filteredOptions.length > 0) {
+                      handleSelect(filteredOptions[0]);
+                    } else if (allowCustom && searchQuery.trim()) {
+                      handleCustomSelect();
+                    }
+                  }
+                }}
+                placeholder={searchPlaceholder}
                 className="w-full pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
               />
             </div>

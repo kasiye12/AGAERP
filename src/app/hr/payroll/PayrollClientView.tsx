@@ -70,6 +70,7 @@ import {
   syncApprovedPerDiemsToPayroll,
 } from "./actions";
 import { TaxDrilldownModal } from "@/components/common/TaxDrilldownModal";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 import { StaffPayrollSheet, SheetPayrollRow } from "@/components/common/StaffPayrollSheet";
 import { PerDiemVoucherModal } from "@/components/common/PerDiemVoucherModal";
 import {
@@ -984,31 +985,35 @@ export default function PayrollClientView({
         {/* Action Controls */}
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Period Quick Selectors (Ethiopian Calendar) */}
-          <div className="flex items-center gap-1.5 bg-gray-100 dark:bg-slate-800 p-1 rounded-xl border border-gray-200 dark:border-slate-700">
-            <select
-              value={month}
-              onChange={(e) => handlePeriodChange(parseInt(e.target.value), year)}
-              className="bg-transparent text-xs font-bold text-gray-900 dark:text-white px-2 py-1 focus:outline-none cursor-pointer"
-              title="Select Ethiopian Payroll Month"
-            >
-              {ETHIOPIAN_PAYROLL_MONTHS.map((m) => (
-                <option key={m.id} value={m.id} className="dark:bg-slate-900">
-                  {m.nameAm} ({m.nameEn})
-                </option>
-              ))}
-            </select>
-            <select
-              value={year}
-              onChange={(e) => handlePeriodChange(month, parseInt(e.target.value))}
-              className="bg-transparent text-xs font-bold text-gray-900 dark:text-white px-2 py-1 focus:outline-none cursor-pointer border-l border-gray-300 dark:border-slate-700"
-              title="Select Ethiopian Payroll Year"
-            >
-              {ETHIOPIAN_PAYROLL_YEARS.map((y) => (
-                <option key={y.year} value={y.year} className="dark:bg-slate-900">
-                  {y.year} ዓ.ም
-                </option>
-              ))}
-            </select>
+          <div className="flex items-center gap-1.5">
+            <div className="min-w-[190px]">
+              <SearchableSelect
+                size="sm"
+                clearable={false}
+                allowCustom={false}
+                searchPlaceholder="Search Ethiopian month..."
+                value={String(month)}
+                onChange={(val) => handlePeriodChange(parseInt(val, 10), year)}
+                options={ETHIOPIAN_PAYROLL_MONTHS.map((m) => ({
+                  value: String(m.id),
+                  label: `${m.nameAm} (${m.nameEn})`,
+                }))}
+              />
+            </div>
+            <div className="min-w-[115px]">
+              <SearchableSelect
+                size="sm"
+                clearable={false}
+                allowCustom={false}
+                searchPlaceholder="Search year..."
+                value={String(year)}
+                onChange={(val) => handlePeriodChange(month, parseInt(val, 10))}
+                options={ETHIOPIAN_PAYROLL_YEARS.map((y) => ({
+                  value: String(y.year),
+                  label: `${y.year} ዓ.ም`,
+                }))}
+              />
+            </div>
           </div>
 
           <Link
@@ -1450,18 +1455,19 @@ export default function PayrollClientView({
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">
                   Project (ፕሮጀክት):
                 </label>
-                <select
+                <SearchableSelect
+                  size="sm"
+                  allowCustom={false}
+                  clearable={false}
                   value={projectFilter}
-                  onChange={(e) => setProjectFilter(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="ALL">All Projects ({projects.length})</option>
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.name}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setProjectFilter(val || "ALL")}
+                  placeholder={`All Projects (${projects.length})`}
+                  searchPlaceholder="Search project..."
+                  options={[
+                    { value: "ALL", label: `All Projects (${projects.length})` },
+                    ...projects.map((p) => ({ value: p.name, label: p.name })),
+                  ]}
+                />
               </div>
 
               {/* Location Filter */}
@@ -1469,18 +1475,19 @@ export default function PayrollClientView({
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">
                   Location / Site (ሳይት):
                 </label>
-                <select
+                <SearchableSelect
+                  size="sm"
+                  allowCustom={false}
+                  clearable={false}
                   value={locationFilter}
-                  onChange={(e) => setLocationFilter(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="ALL">All Work Locations ({locations.length})</option>
-                  {locations.map((loc) => (
-                    <option key={loc} value={loc}>
-                      {loc}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setLocationFilter(val || "ALL")}
+                  placeholder={`All Work Locations (${locations.length})`}
+                  searchPlaceholder="Search location..."
+                  options={[
+                    { value: "ALL", label: `All Work Locations (${locations.length})` },
+                    ...locations.map((loc) => ({ value: loc, label: loc })),
+                  ]}
+                />
               </div>
 
               {/* Department Filter */}
@@ -1488,18 +1495,19 @@ export default function PayrollClientView({
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">
                   Department (የሥራ ክፍል):
                 </label>
-                <select
+                <SearchableSelect
+                  size="sm"
+                  allowCustom={false}
+                  clearable={false}
                   value={departmentFilter}
-                  onChange={(e) => setDepartmentFilter(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="ALL">All Departments ({departments.length})</option>
-                  {departments.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setDepartmentFilter(val || "ALL")}
+                  placeholder={`All Departments (${departments.length})`}
+                  searchPlaceholder="Search department..."
+                  options={[
+                    { value: "ALL", label: `All Departments (${departments.length})` },
+                    ...departments.map((d) => ({ value: d, label: d })),
+                  ]}
+                />
               </div>
 
               {/* Status Filter */}
@@ -1507,18 +1515,23 @@ export default function PayrollClientView({
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">
                   Status (የክፍያ ሁኔታ):
                 </label>
-                <select
+                <SearchableSelect
+                  size="sm"
+                  allowCustom={false}
+                  clearable={false}
                   value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="ALL">All Statuses</option>
-                  <option value="DRAFT">DRAFT (የተዘጋጀ)</option>
-                  <option value="CHECKED">CHECKED (የተመረመረ)</option>
-                  <option value="VERIFIED">VERIFIED (የተረጋገጠ)</option>
-                  <option value="APPROVED">APPROVED (የጸደቀ)</option>
-                  <option value="PAID">PAID (የተከፈለ)</option>
-                </select>
+                  onChange={(val) => setStatusFilter(val || "ALL")}
+                  placeholder="All Statuses"
+                  searchPlaceholder="Search payroll status..."
+                  options={[
+                    { value: "ALL", label: "All Statuses" },
+                    { value: "DRAFT", label: "DRAFT (የተዘጋጀ)" },
+                    { value: "CHECKED", label: "CHECKED (የተመረመረ)" },
+                    { value: "VERIFIED", label: "VERIFIED (የተረጋገጠ)" },
+                    { value: "APPROVED", label: "APPROVED (የጸደቀ)" },
+                    { value: "PAID", label: "PAID (የተከፈለ)" },
+                  ]}
+                />
               </div>
             </div>
           </div>

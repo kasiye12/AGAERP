@@ -38,6 +38,7 @@ import { formatDeterministicDate } from "@/lib/dateUtils";
 import { calculateUnifiedEthiopianPayroll } from "@/lib/ethiopianPayrollTax";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import { TNT_LETTER_TEMPLATES } from "@/lib/hrLetterTemplates";
+import { SearchableSelect, type SelectOption } from "@/components/common/SearchableSelect";
 import {
   createEmployeeTransfer,
   createBulkTransfer,
@@ -109,6 +110,38 @@ export interface CancellationRequestOption {
     department: string;
     basicSalary: number;
   };
+}
+
+function toEmployeeOptions(list: EmployeeOption[]): SelectOption[] {
+  return list.map((e) => ({
+    value: e.id,
+    label: `${e.employeeCode} - ${e.firstName} ${e.lastName}`,
+    subLabel: `${e.position} | ${e.location || e.department}`,
+    badge: e.status,
+    badgeColor:
+      e.status === "ACTIVE"
+        ? "emerald"
+        : e.status === "TERMINATED" || e.status === "ABSCONDED"
+        ? "red"
+        : "amber",
+  }));
+}
+
+function toProjectNameOptions(projects: ProjectOption[], includeExtras = false): SelectOption[] {
+  const base: SelectOption[] = projects.map((p) => ({
+    value: p.name,
+    label: p.name,
+    subLabel: p.location || undefined,
+    badge: p.code,
+    badgeColor: "blue",
+  }));
+  if (includeExtras) {
+    base.push(
+      { value: "Central Equipment Depot", label: "Central Equipment Depot", badge: "DEPOT", badgeColor: "slate" },
+      { value: "Corporate Head Office", label: "Corporate Head Office", badge: "HQ", badgeColor: "slate" }
+    );
+  }
+  return base;
 }
 
 // ==========================================
@@ -183,41 +216,33 @@ export function TransferEmployeeModal({
             <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
               Select Active Employee * ({employees.filter((e) => e.status === "ACTIVE").length} Active)
             </label>
-            <select
+            <SearchableSelect
               required
+              allowCustom={false}
               value={employeeId}
-              onChange={(e) => setEmployeeId(e.target.value)}
-              className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">-- Choose Active Employee --</option>
-              {employees.filter((e) => e.status === "ACTIVE").map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.employeeCode} - {e.firstName} {e.lastName} ({e.position} | Current: {e.location || "HQ"})
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setEmployeeId(val)}
+              placeholder="-- Search Active Employee --"
+              searchPlaceholder="Search by code, name, position, site..."
+              options={toEmployeeOptions(employees.filter((e) => e.status === "ACTIVE"))}
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Destination Project *</label>
-              <select
+              <SearchableSelect
                 required
+                allowCustom={true}
                 value={toProjectName}
-                onChange={(e) => {
-                  setToProjectName(e.target.value);
-                  const p = projects.find((proj) => proj.name === e.target.value);
+                onChange={(val) => {
+                  setToProjectName(val);
+                  const p = projects.find((proj) => proj.name === val);
                   if (p?.location) setToLocation(p.location);
                 }}
-                className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="">-- Select Destination Project --</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.name}>{p.name}</option>
-                ))}
-                <option value="Central Equipment Depot">Central Equipment Depot</option>
-                <option value="Corporate Head Office">Corporate Head Office</option>
-              </select>
+                placeholder="-- Search Destination Project --"
+                searchPlaceholder="Search project name or code..."
+                options={toProjectNameOptions(projects, true)}
+              />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Site Location / Camp</label>
@@ -370,21 +395,15 @@ export function AbscondingModal({
             <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
               Select Active / On-Leave Employee *
             </label>
-            <select
+            <SearchableSelect
               required
+              allowCustom={false}
               value={employeeId}
-              onChange={(e) => setEmployeeId(e.target.value)}
-              className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-red-500"
-            >
-              <option value="">-- Choose Active Employee --</option>
-              {employees
-                .filter((e) => e.status === "ACTIVE" || e.status === "ON_LEAVE")
-                .map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.employeeCode} - {e.firstName} {e.lastName} ({e.position} | {e.location || "HQ"})
-                  </option>
-                ))}
-            </select>
+              onChange={(val) => setEmployeeId(val)}
+              placeholder="-- Search Active Employee --"
+              searchPlaceholder="Search by code, name, site..."
+              options={toEmployeeOptions(employees.filter((e) => e.status === "ACTIVE" || e.status === "ON_LEAVE"))}
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -530,19 +549,15 @@ export function CancellationRequestModal({
             <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
               Select Active Employee * ({eligibleEmployees.length} eligible)
             </label>
-            <select
+            <SearchableSelect
               required
+              allowCustom={false}
               value={employeeId}
-              onChange={(e) => setEmployeeId(e.target.value)}
-              className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-amber-500"
-            >
-              <option value="">-- Choose Employee --</option>
-              {eligibleEmployees.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.employeeCode} - {e.firstName} {e.lastName} ({e.position} | {e.department})
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setEmployeeId(val)}
+              placeholder="-- Search Active Employee --"
+              searchPlaceholder="Search by code, name, position, dept..."
+              options={toEmployeeOptions(eligibleEmployees)}
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -769,19 +784,21 @@ export function CancelEmployeeModal({
                 <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                   Select Requested Employee * ({activeRequests.length} Pending Exit Requests)
                 </label>
-                <select
+                <SearchableSelect
                   required
+                  allowCustom={false}
                   value={employeeId}
-                  onChange={(e) => handleSelectRequestedEmployee(e.target.value)}
-                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-red-500"
-                >
-                  <option value="">-- Choose Requested Employee --</option>
-                  {activeRequests.map((req) => (
-                    <option key={req.id} value={req.employeeId}>
-                      {req.actionNumber} — {req.employee.employeeCode} {req.employee.firstName} {req.employee.lastName} ({req.cancellationType || "RESIGNATION"} | Status: {req.status})
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => handleSelectRequestedEmployee(val)}
+                  placeholder="-- Search Requested Employee --"
+                  searchPlaceholder="Search request ref, employee code, name..."
+                  options={activeRequests.map((req) => ({
+                    value: req.employeeId,
+                    label: `${req.employee.employeeCode} - ${req.employee.firstName} ${req.employee.lastName}`,
+                    subLabel: `${req.actionNumber} • ${req.cancellationType || "RESIGNATION"} • ${req.employee.position}`,
+                    badge: req.status,
+                    badgeColor: "amber",
+                  }))}
+                />
               </div>
 
               {selectedRequest && (
@@ -982,25 +999,21 @@ export function PromoteEmployeeModal({
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
             <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Select Employee *</label>
-            <select
+            <SearchableSelect
               required
+              allowCustom={false}
               value={employeeId}
-              onChange={(e) => {
-                setEmployeeId(e.target.value);
-                const emp = employees.find((x) => x.id === e.target.value);
+              onChange={(val) => {
+                setEmployeeId(val);
+                const emp = employees.find((x) => x.id === val);
                 if (emp) {
                   setNewSalary((emp.basicSalary * 1.2).toFixed(0));
                 }
               }}
-              className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-emerald-500"
-            >
-              <option value="">-- Choose Employee --</option>
-              {employees.filter((e) => e.status === "ACTIVE").map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.employeeCode} - {e.firstName} {e.lastName} (Current: {e.position} | ETB {e.basicSalary.toLocaleString()})
-                </option>
-              ))}
-            </select>
+              placeholder="-- Search Active Employee --"
+              searchPlaceholder="Search by code, name, position..."
+              options={toEmployeeOptions(employees.filter((e) => e.status === "ACTIVE"))}
+            />
           </div>
 
           {selectedEmp && (
@@ -1124,9 +1137,7 @@ export function RehireEmployeeModal({
   const router = useRouter();
   const [employeeId, setEmployeeId] = useState(preselectedEmployeeId || "");
   const [rehireDesignation, setRehireDesignation] = useState("");
-  const [customPositionMode, setCustomPositionMode] = useState(false);
   const [department, setDepartment] = useState("");
-  const [customDeptMode, setCustomDeptMode] = useState(false);
   const [projectId, setProjectId] = useState("");
   const [rehireSalary, setRehireSalary] = useState("19000");
   const [transportAllowance, setTransportAllowance] = useState("1376");
@@ -1144,9 +1155,7 @@ export function RehireEmployeeModal({
   const applyEmployeeDefaults = (emp: EmployeeOption) => {
     setEmployeeId(emp.id);
     setRehireDesignation(emp.position);
-    setCustomPositionMode(Boolean(positions.length && !positions.includes(emp.position)));
     setDepartment(emp.department);
-    setCustomDeptMode(Boolean(departments.length && !departments.includes(emp.department)));
     setRehireSalary(emp.basicSalary.toString());
     setProjectId(emp.projectId || "");
     const autoExitDate = emp.previousExitDate || "";
@@ -1363,35 +1372,34 @@ export function RehireEmployeeModal({
                 <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                   Select Former / Inactive Employee * ({formerEmployees.length} former staff available)
                 </label>
-                <select
+                <SearchableSelect
                   required
+                  allowCustom={false}
                   value={employeeId}
-                  onChange={(e) => {
-                    const emp = employees.find((x) => x.id === e.target.value);
+                  onChange={(val) => {
+                    const emp = employees.find((x) => x.id === val);
                     if (emp) applyEmployeeDefaults(emp);
                     else setEmployeeId("");
                   }}
-                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-indigo-500"
-                >
-                  <option value="">-- Choose Employee to Rehire --</option>
-                  {formerEmployees.length > 0 && (
-                    <optgroup label="Former / Terminated / Suspended Staff (Recommended)">
-                      {formerEmployees.map((e) => (
-                        <option key={e.id} value={e.id}>
-                          {e.employeeCode} - {e.firstName} {e.lastName} ({e.status} | Former: {e.position}
-                          {e.previousExitDate ? ` | Exited: ${e.previousExitDate}` : ""})
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                  <optgroup label="Active Staff (Contract Re-engagement)">
-                    {activeEmployees.map((e) => (
-                      <option key={e.id} value={e.id}>
-                        {e.employeeCode} - {e.firstName} {e.lastName} (ACTIVE | {e.position})
-                      </option>
-                    ))}
-                  </optgroup>
-                </select>
+                  placeholder="-- Search Employee to Rehire --"
+                  searchPlaceholder="Search code, name, previous role..."
+                  options={[
+                    ...formerEmployees.map((e) => ({
+                      value: e.id,
+                      label: `${e.employeeCode} - ${e.firstName} ${e.lastName}`,
+                      subLabel: `Former: ${e.position}${e.previousExitDate ? ` • Exited: ${e.previousExitDate}` : ""}`,
+                      badge: e.status,
+                      badgeColor: "red" as const,
+                    })),
+                    ...activeEmployees.map((e) => ({
+                      value: e.id,
+                      label: `${e.employeeCode} - ${e.firstName} ${e.lastName}`,
+                      subLabel: `Current: ${e.position}`,
+                      badge: "ACTIVE",
+                      badgeColor: "emerald" as const,
+                    })),
+                  ]}
+                />
               </div>
 
               {selectedEmp && (
@@ -1421,105 +1429,45 @@ export function RehireEmployeeModal({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-semibold text-slate-700 uppercase">Rehire Position *</label>
-                    <button
-                      type="button"
-                      onClick={() => setCustomPositionMode(!customPositionMode)}
-                      className="text-[10px] font-bold text-indigo-600 hover:underline"
-                    >
-                      {customPositionMode ? "Select List" : "+ Custom"}
-                    </button>
-                  </div>
-                  {customPositionMode ? (
-                    <input
-                      type="text"
-                      required
-                      value={rehireDesignation}
-                      onChange={(e) => setRehireDesignation(e.target.value)}
-                      placeholder="Type custom position"
-                      className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500"
-                    />
-                  ) : (
-                    <select
-                      required
-                      value={rehireDesignation}
-                      onChange={(e) => {
-                        if (e.target.value === "__CUSTOM__") {
-                          setCustomPositionMode(true);
-                        } else {
-                          setRehireDesignation(e.target.value);
-                        }
-                      }}
-                      className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-indigo-500"
-                    >
-                      <option value="">-- Select Position --</option>
-                      {positionOptions.map((pos) => (
-                        <option key={pos} value={pos}>
-                          {pos}
-                        </option>
-                      ))}
-                      <option value="__CUSTOM__">+ Type Custom Position...</option>
-                    </select>
-                  )}
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Rehire Position *</label>
+                  <SearchableSelect
+                    required
+                    allowCustom={true}
+                    value={rehireDesignation}
+                    onChange={(val) => setRehireDesignation(val)}
+                    placeholder="-- Select / Search Position --"
+                    searchPlaceholder="Search job position or type custom..."
+                    options={positionOptions.map((pos) => ({ value: pos, label: pos }))}
+                  />
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-semibold text-slate-700 uppercase">Department *</label>
-                    <button
-                      type="button"
-                      onClick={() => setCustomDeptMode(!customDeptMode)}
-                      className="text-[10px] font-bold text-indigo-600 hover:underline"
-                    >
-                      {customDeptMode ? "Select List" : "+ Custom"}
-                    </button>
-                  </div>
-                  {customDeptMode ? (
-                    <input
-                      type="text"
-                      value={department}
-                      onChange={(e) => setDepartment(e.target.value)}
-                      placeholder="Type custom department"
-                      className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500"
-                    />
-                  ) : (
-                    <select
-                      value={department}
-                      onChange={(e) => {
-                        if (e.target.value === "__CUSTOM__") {
-                          setCustomDeptMode(true);
-                        } else {
-                          setDepartment(e.target.value);
-                        }
-                      }}
-                      className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-indigo-500"
-                    >
-                      <option value="">-- Select Department --</option>
-                      {departmentOptions.map((dept) => (
-                        <option key={dept} value={dept}>
-                          {dept}
-                        </option>
-                      ))}
-                      <option value="__CUSTOM__">+ Type Custom Department...</option>
-                    </select>
-                  )}
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Department *</label>
+                  <SearchableSelect
+                    allowCustom={true}
+                    value={department}
+                    onChange={(val) => setDepartment(val)}
+                    placeholder="-- Select / Search Dept --"
+                    searchPlaceholder="Search department or type custom..."
+                    options={departmentOptions.map((dept) => ({ value: dept, label: dept }))}
+                  />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Assigned Project</label>
-                  <select
+                  <SearchableSelect
+                    allowCustom={false}
                     value={projectId}
-                    onChange={(e) => setProjectId(e.target.value)}
-                    className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-indigo-500"
-                  >
-                    <option value="">Head Office / Keep Existing</option>
-                    {projects.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.code} - {p.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setProjectId(val)}
+                    placeholder="Head Office / Keep Existing"
+                    searchPlaceholder="Search project code or name..."
+                    options={projects.map((p) => ({
+                      value: p.id,
+                      label: p.name,
+                      badge: p.code,
+                      badgeColor: "blue",
+                    }))}
+                  />
                 </div>
               </div>
 
@@ -1823,21 +1771,15 @@ export function PassportControlModal({
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
             <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Select Employee *</label>
-            <select
+            <SearchableSelect
               required
+              allowCustom={false}
               value={employeeId}
-              onChange={(e) => setEmployeeId(e.target.value)}
-              className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-purple-500"
-            >
-              <option value="">-- Choose Employee --</option>
-              {employees
-                .filter((e) => e.status === "ACTIVE" || e.status === "ON_LEAVE")
-                .map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.employeeCode} - {e.firstName} {e.lastName} ({e.position})
-                  </option>
-                ))}
-            </select>
+              onChange={(val) => setEmployeeId(val)}
+              placeholder="-- Search Active Employee --"
+              searchPlaceholder="Search by code, name, position..."
+              options={toEmployeeOptions(employees.filter((e) => e.status === "ACTIVE" || e.status === "ON_LEAVE"))}
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -2016,21 +1958,15 @@ export function ReimbursementRequestModal({
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
             <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Claimant Employee *</label>
-            <select
+            <SearchableSelect
               required
+              allowCustom={false}
               value={employeeId}
-              onChange={(e) => setEmployeeId(e.target.value)}
-              className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-emerald-500"
-            >
-              <option value="">-- Choose Employee --</option>
-              {employees
-                .filter((e) => e.status === "ACTIVE" || e.status === "ON_LEAVE")
-                .map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.employeeCode} - {e.firstName} {e.lastName} ({e.position})
-                  </option>
-                ))}
-            </select>
+              onChange={(val) => setEmployeeId(val)}
+              placeholder="-- Search Active Employee --"
+              searchPlaceholder="Search by code, name, position..."
+              options={toEmployeeOptions(employees.filter((e) => e.status === "ACTIVE" || e.status === "ON_LEAVE"))}
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -2227,21 +2163,15 @@ export function AirlineTicketRequestModal({
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
             <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Passenger Employee *</label>
-            <select
+            <SearchableSelect
               required
+              allowCustom={false}
               value={employeeId}
-              onChange={(e) => setEmployeeId(e.target.value)}
-              className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-sky-500"
-            >
-              <option value="">-- Choose Employee --</option>
-              {employees
-                .filter((e) => e.status === "ACTIVE" || e.status === "ON_LEAVE")
-                .map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.employeeCode} - {e.firstName} {e.lastName} ({e.position})
-                  </option>
-                ))}
-            </select>
+              onChange={(val) => setEmployeeId(val)}
+              placeholder="-- Search Active Employee --"
+              searchPlaceholder="Search by code, name, position..."
+              options={toEmployeeOptions(employees.filter((e) => e.status === "ACTIVE" || e.status === "ON_LEAVE"))}
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -2673,21 +2603,19 @@ export function EmployeeBulkTransferModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Destination Project *</label>
-              <select
+              <SearchableSelect
                 required
+                allowCustom={true}
                 value={toProjectName}
-                onChange={(e) => {
-                  setToProjectName(e.target.value);
-                  const p = projects.find((proj) => proj.name === e.target.value);
+                onChange={(val) => {
+                  setToProjectName(val);
+                  const p = projects.find((proj) => proj.name === val);
                   if (p?.location) setToLocation(p.location);
                 }}
-                className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="">-- Choose Target Project --</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.name}>{p.name}</option>
-                ))}
-              </select>
+                placeholder="-- Search Target Project --"
+                searchPlaceholder="Search project name or code..."
+                options={toProjectNameOptions(projects)}
+              />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Target Site / Camp Location</label>
@@ -2829,21 +2757,15 @@ export function EmployeeChangeRequestModal({
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
             <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Select Employee *</label>
-            <select
+            <SearchableSelect
               required
+              allowCustom={false}
               value={employeeId}
-              onChange={(e) => setEmployeeId(e.target.value)}
-              className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-emerald-500"
-            >
-              <option value="">-- Choose Employee --</option>
-              {employees
-                .filter((e) => e.status === "ACTIVE" || e.status === "ON_LEAVE")
-                .map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.employeeCode} - {e.firstName} {e.lastName} ({e.position})
-                  </option>
-                ))}
-            </select>
+              onChange={(val) => setEmployeeId(val)}
+              placeholder="-- Search Active Employee --"
+              searchPlaceholder="Search by code, name, position..."
+              options={toEmployeeOptions(employees.filter((e) => e.status === "ACTIVE" || e.status === "ON_LEAVE"))}
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -3199,23 +3121,19 @@ export function SalaryAdjustmentModal({
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
             <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Select Active Employee *</label>
-            <select
+            <SearchableSelect
               required
+              allowCustom={false}
               value={employeeId}
-              onChange={(e) => {
-                setEmployeeId(e.target.value);
-                const emp = employees.find((x) => x.id === e.target.value);
+              onChange={(val) => {
+                setEmployeeId(val);
+                const emp = employees.find((x) => x.id === val);
                 if (emp) setNewBasicSalary(Math.round(emp.basicSalary * 1.15).toString());
               }}
-              className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white"
-            >
-              <option value="">-- Choose Employee --</option>
-              {employees.filter((e) => e.status === "ACTIVE").map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.employeeCode} - {e.firstName} {e.lastName} (Current: ETB {e.basicSalary.toLocaleString()})
-                </option>
-              ))}
-            </select>
+              placeholder="-- Search Active Employee --"
+              searchPlaceholder="Search by code, name, position..."
+              options={toEmployeeOptions(employees.filter((e) => e.status === "ACTIVE"))}
+            />
           </div>
 
           {selectedEmp && (
@@ -3397,19 +3315,15 @@ export function ActingDelegationModal({
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
             <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Delegate To Employee *</label>
-            <select
+            <SearchableSelect
               required
+              allowCustom={false}
               value={employeeId}
-              onChange={(e) => setEmployeeId(e.target.value)}
-              className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white"
-            >
-              <option value="">-- Choose Active Employee --</option>
-              {employees.filter((e) => e.status === "ACTIVE").map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.employeeCode} - {e.firstName} {e.lastName} ({e.position})
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setEmployeeId(val)}
+              placeholder="-- Search Active Employee --"
+              searchPlaceholder="Search by code, name, position..."
+              options={toEmployeeOptions(employees.filter((e) => e.status === "ACTIVE"))}
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -3426,18 +3340,14 @@ export function ActingDelegationModal({
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Covered Project Site</label>
-              <select
+              <SearchableSelect
+                allowCustom={true}
                 value={targetProjectName}
-                onChange={(e) => setTargetProjectName(e.target.value)}
-                className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white"
-              >
-                <option value="">Current Assigned Site</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.name}>
-                    {p.code} - {p.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setTargetProjectName(val)}
+                placeholder="Current Assigned Site"
+                searchPlaceholder="Search project site..."
+                options={toProjectNameOptions(projects)}
+              />
             </div>
           </div>
 
@@ -3584,25 +3494,21 @@ export function SuspensionReinstatementModal({
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Select Employee *</label>
-            <select
+            <SearchableSelect
               required
+              allowCustom={false}
               value={employeeId}
-              onChange={(e) => setEmployeeId(e.target.value)}
-              className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white"
-            >
-              <option value="">-- Choose Employee --</option>
-              {employees
-                .filter((e) =>
+              onChange={(val) => setEmployeeId(val)}
+              placeholder="-- Search Employee --"
+              searchPlaceholder="Search by code, name, status..."
+              options={toEmployeeOptions(
+                employees.filter((e) =>
                   mode === "REINSTATEMENT"
                     ? e.status === "SUSPENDED" || e.status === "ABSCONDED"
                     : e.status === "ACTIVE" || e.status === "ON_LEAVE"
                 )
-                .map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.employeeCode} - {e.firstName} {e.lastName} ({e.status} | {e.position})
-                  </option>
-                ))}
-            </select>
+              )}
+            />
           </div>
 
           <div>

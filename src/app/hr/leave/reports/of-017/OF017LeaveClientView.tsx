@@ -28,6 +28,7 @@ import {
   buildOF017LeaveExcelXml,
   downloadStyledExcelFile,
 } from "@/lib/styledExcelExport";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 
 export interface SerializedLeaveDossier {
   id: string;
@@ -356,28 +357,40 @@ export function OF017LeaveClientView({
 
             {activeTab === "applications" && (
               <>
-                <select
-                  value={typeFilter}
-                  onChange={(e) => setTypeFilter(e.target.value)}
-                  className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold"
-                >
-                  <option value="ALL">All Leave Types</option>
-                  <option value="ANNUAL">Annual Leave</option>
-                  <option value="SICK">Sick Leave</option>
-                  <option value="MATERNITY">Maternity Leave</option>
-                  <option value="PATERNITY">Paternity Leave</option>
-                  <option value="UNPAID">Unpaid / Special</option>
-                </select>
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold"
-                >
-                  <option value="ALL">All Statuses</option>
-                  <option value="APPROVED">APPROVED</option>
-                  <option value="PENDING">PENDING</option>
-                  <option value="REJECTED">REJECTED</option>
-                </select>
+                <div className="min-w-[165px]">
+                  <SearchableSelect
+                    size="sm"
+                    clearable={false}
+                    allowCustom={false}
+                    searchPlaceholder="Search leave type..."
+                    value={typeFilter}
+                    onChange={setTypeFilter}
+                    options={[
+                      { value: "ALL", label: "All Leave Types" },
+                      { value: "ANNUAL", label: "Annual Leave" },
+                      { value: "SICK", label: "Sick Leave" },
+                      { value: "MATERNITY", label: "Maternity Leave" },
+                      { value: "PATERNITY", label: "Paternity Leave" },
+                      { value: "UNPAID", label: "Unpaid / Special" },
+                    ]}
+                  />
+                </div>
+                <div className="min-w-[150px]">
+                  <SearchableSelect
+                    size="sm"
+                    clearable={false}
+                    allowCustom={false}
+                    searchPlaceholder="Search status..."
+                    value={statusFilter}
+                    onChange={setStatusFilter}
+                    options={[
+                      { value: "ALL", label: "All Statuses" },
+                      { value: "APPROVED", label: "APPROVED" },
+                      { value: "PENDING", label: "PENDING" },
+                      { value: "REJECTED", label: "REJECTED" },
+                    ]}
+                  />
+                </div>
               </>
             )}
           </div>

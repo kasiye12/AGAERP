@@ -14,6 +14,7 @@ import {
   Scale,
   AlertTriangle,
 } from "lucide-react";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 import {
   createOrganizationUnit,
   updateOrganizationUnit,
@@ -35,6 +36,8 @@ export function NewOrgUnitModal({
   onClose: () => void;
 }) {
   const [submitting, setSubmitting] = useState(false);
+  const [unitType, setUnitType] = useState("DEPARTMENT");
+  const [parentId, setParentId] = useState("");
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -69,12 +72,21 @@ export function NewOrgUnitModal({
             </div>
             <div>
               <label className="block text-xs font-bold mb-1">Unit Type *</label>
-              <select name="unitType" defaultValue="DEPARTMENT" className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 p-2 bg-transparent">
-                <option value="DIVISION">Division (መምሪያ)</option>
-                <option value="DEPARTMENT">Department (ክፍል)</option>
-                <option value="PROJECT_SITE">Project Site (ሳይት)</option>
-                <option value="SECTION">Section (ቡድን)</option>
-              </select>
+              <SearchableSelect
+                name="unitType"
+                size="sm"
+                clearable={false}
+                allowCustom={false}
+                searchPlaceholder="Search unit type..."
+                value={unitType}
+                onChange={setUnitType}
+                options={[
+                  { value: "DIVISION", label: "Division (መምሪያ)" },
+                  { value: "DEPARTMENT", label: "Department (ክፍል)" },
+                  { value: "PROJECT_SITE", label: "Project Site (ሳይት)" },
+                  { value: "SECTION", label: "Section (ቡድን)" },
+                ]}
+              />
             </div>
           </div>
 
@@ -90,12 +102,23 @@ export function NewOrgUnitModal({
 
           <div>
             <label className="block text-xs font-bold mb-1">Parent Division</label>
-            <select name="parentId" className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 p-2 bg-transparent">
-              <option value="">-- Top-level / Division --</option>
-              {parentUnits.map((u) => (
-                <option key={u.id} value={u.id}>{u.name} ({u.code})</option>
-              ))}
-            </select>
+            <SearchableSelect
+              name="parentId"
+              size="sm"
+              clearable
+              allowCustom={false}
+              placeholder="-- Top-level / Division --"
+              searchPlaceholder="Search parent unit or code..."
+              value={parentId}
+              onChange={setParentId}
+              options={[
+                { value: "", label: "-- Top-level / Division --" },
+                ...parentUnits.map((u) => ({
+                  value: u.id,
+                  label: `${u.name} (${u.code})`,
+                })),
+              ]}
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-2">

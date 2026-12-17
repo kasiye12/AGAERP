@@ -29,6 +29,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { EthiopianDatePicker } from "@/components/common/EthiopianDatePicker";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 import { EmployeePhotoUploader } from "@/components/hr/EmployeePhotoUploader";
 
 export interface EmployeeModalData {
@@ -128,6 +129,11 @@ export function AddEmployeeModal() {
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [division, setDivision] = useState("Engineering & Project Delivery Division");
+  const [department, setDepartment] = useState("Civil Engineering & Technical Office");
+  const [employmentType, setEmploymentType] = useState("PERMANENT");
+  const [grade, setGrade] = useState("GRADE-VII");
+  const [scale, setScale] = useState("Step 1");
   const router = useRouter();
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -268,36 +274,40 @@ export function AddEmployeeModal() {
                     <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                       Corporate Division *
                     </label>
-                    <select
+                    <SearchableSelect
                       name="division"
+                      size="sm"
+                      clearable={false}
+                      allowCustom={false}
                       required
-                      defaultValue="Engineering & Project Delivery Division"
-                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
-                    >
-                      {CANONICAL_DIVISIONS.map((div) => (
-                        <option key={div} value={div}>
-                          {div}
-                        </option>
-                      ))}
-                    </select>
+                      searchPlaceholder="Search division..."
+                      value={division}
+                      onChange={setDivision}
+                      options={CANONICAL_DIVISIONS.map((div) => ({
+                        value: div,
+                        label: div,
+                      }))}
+                    />
                   </div>
 
                   <div>
                     <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                       Department *
                     </label>
-                    <select
+                    <SearchableSelect
                       name="department"
+                      size="sm"
+                      clearable={false}
+                      allowCustom={false}
                       required
-                      defaultValue="Civil Engineering & Technical Office"
-                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
-                    >
-                      {CANONICAL_DEPARTMENTS.map((dept) => (
-                        <option key={dept.code} value={dept.name}>
-                          {dept.code} • {dept.name}
-                        </option>
-                      ))}
-                    </select>
+                      searchPlaceholder="Search department..."
+                      value={department}
+                      onChange={setDepartment}
+                      options={CANONICAL_DEPARTMENTS.map((dept) => ({
+                        value: dept.name,
+                        label: `${dept.code} • ${dept.name}`,
+                      }))}
+                    />
                   </div>
 
                   <div>
@@ -317,15 +327,20 @@ export function AddEmployeeModal() {
                     <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                       Employment Type
                     </label>
-                    <select
+                    <SearchableSelect
                       name="employmentType"
-                      defaultValue="PERMANENT"
-                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
-                    >
-                      <option value="PERMANENT">Permanent Staff</option>
-                      <option value="TEMPORARY">Temporary Project Contract</option>
-                      <option value="APPRENTICE">Graduate Apprentice</option>
-                    </select>
+                      size="sm"
+                      clearable={false}
+                      allowCustom={false}
+                      searchPlaceholder="Search employment type..."
+                      value={employmentType}
+                      onChange={setEmploymentType}
+                      options={[
+                        { value: "PERMANENT", label: "Permanent Staff" },
+                        { value: "TEMPORARY", label: "Temporary Project Contract" },
+                        { value: "APPRENTICE", label: "Graduate Apprentice" },
+                      ]}
+                    />
                   </div>
                 </div>
               </div>
@@ -354,34 +369,38 @@ export function AddEmployeeModal() {
                     <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                       Job Grade Band
                     </label>
-                    <select
+                    <SearchableSelect
                       name="grade"
-                      defaultValue="GRADE-VII"
-                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
-                    >
-                      {CANONICAL_GRADES.map((g) => (
-                        <option key={g.code} value={g.code}>
-                          {g.code} ({g.min.toLocaleString()} - {g.max.toLocaleString()} ETB)
-                        </option>
-                      ))}
-                    </select>
+                      size="sm"
+                      clearable={false}
+                      allowCustom={false}
+                      searchPlaceholder="Search grade..."
+                      value={grade}
+                      onChange={setGrade}
+                      options={CANONICAL_GRADES.map((g) => ({
+                        value: g.code,
+                        label: `${g.code} (${g.min.toLocaleString()} - ${g.max.toLocaleString()} ETB)`,
+                      }))}
+                    />
                   </div>
 
                   <div>
                     <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                       Salary Step Scale
                     </label>
-                    <select
+                    <SearchableSelect
                       name="scale"
-                      defaultValue="Step 1"
-                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
-                    >
-                      {CANONICAL_STEPS.map((s) => (
-                        <option key={s.step} value={s.step}>
-                          {s.label}
-                        </option>
-                      ))}
-                    </select>
+                      size="sm"
+                      clearable={false}
+                      allowCustom={false}
+                      searchPlaceholder="Search step..."
+                      value={scale}
+                      onChange={setScale}
+                      options={CANONICAL_STEPS.map((s) => ({
+                        value: s.step,
+                        label: s.label,
+                      }))}
+                    />
                   </div>
 
                   <div className="col-span-1 sm:col-span-1">
@@ -515,6 +534,10 @@ export function EditEmployeeModal({ employee }: { employee: EmployeeModalData })
     employee.division || "Engineering & Project Delivery Division"
   );
   const [selectedDept, setSelectedDept] = useState<string>(employee.department);
+  const [selectedEmpType, setSelectedEmpType] = useState<string>(employee.employmentType || "PERMANENT");
+  const [selectedStatus, setSelectedStatus] = useState<string>(employee.status || "ACTIVE");
+  const [selectedGrade, setSelectedGrade] = useState<string>(employee.grade || "GRADE-VII");
+  const [selectedScale, setSelectedScale] = useState<string>(employee.scale || "Step 1");
   const router = useRouter();
 
   // Synchronize state when modal opens
@@ -522,6 +545,10 @@ export function EditEmployeeModal({ employee }: { employee: EmployeeModalData })
     if (isOpen) {
       setSelectedDivision(employee.division || "Engineering & Project Delivery Division");
       setSelectedDept(employee.department);
+      setSelectedEmpType(employee.employmentType || "PERMANENT");
+      setSelectedStatus(employee.status || "ACTIVE");
+      setSelectedGrade(employee.grade || "GRADE-VII");
+      setSelectedScale(employee.scale || "Step 1");
       setError(null);
     }
   }, [isOpen, employee]);
@@ -696,48 +723,51 @@ export function EditEmployeeModal({ employee }: { employee: EmployeeModalData })
                     <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                       Corporate Division *
                     </label>
-                    <select
+                    <SearchableSelect
                       name="division"
+                      size="sm"
+                      clearable={false}
+                      allowCustom={false}
                       required
+                      searchPlaceholder="Search division..."
                       value={selectedDivision}
-                      onChange={(e) => {
-                        const newDiv = e.target.value;
+                      onChange={(newDiv) => {
                         setSelectedDivision(newDiv);
                         const deptsForNewDiv = CANONICAL_DEPARTMENTS.filter((d) => d.division === newDiv);
                         if (deptsForNewDiv.length > 0) {
                           setSelectedDept(deptsForNewDiv[0].name);
                         }
                       }}
-                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
-                    >
-                      {CANONICAL_DIVISIONS.map((div) => (
-                        <option key={div} value={div}>
-                          {div}
-                        </option>
-                      ))}
-                    </select>
+                      options={CANONICAL_DIVISIONS.map((div) => ({
+                        value: div,
+                        label: div,
+                      }))}
+                    />
                   </div>
 
                   <div>
                     <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                       Department *
                     </label>
-                    <select
+                    <SearchableSelect
                       name="department"
+                      size="sm"
+                      clearable={false}
+                      allowCustom={false}
                       required
+                      searchPlaceholder="Search department..."
                       value={selectedDept}
-                      onChange={(e) => setSelectedDept(e.target.value)}
-                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
-                    >
-                      {!availableDepts.some((d) => d.name === selectedDept) && (
-                        <option value={selectedDept}>{selectedDept}</option>
-                      )}
-                      {availableDepts.map((dept) => (
-                        <option key={dept.code} value={dept.name}>
-                          {dept.code} • {dept.name}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={setSelectedDept}
+                      options={[
+                        ...(!availableDepts.some((d) => d.name === selectedDept) && selectedDept
+                          ? [{ value: selectedDept, label: selectedDept }]
+                          : []),
+                        ...availableDepts.map((dept) => ({
+                          value: dept.name,
+                          label: `${dept.code} • ${dept.name}`,
+                        })),
+                      ]}
+                    />
                   </div>
 
                   <div>
@@ -759,34 +789,44 @@ export function EditEmployeeModal({ employee }: { employee: EmployeeModalData })
                     <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                       Employment Basis
                     </label>
-                    <select
+                    <SearchableSelect
                       name="employmentType"
-                      defaultValue={employee.employmentType}
-                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
-                    >
-                      <option value="PERMANENT">Permanent Staff (ቋሚ ሰራተኛ)</option>
-                      <option value="CONTRACT">Project Contract (የኮንትራት ሰራተኛ)</option>
-                      <option value="TEMPORARY">Temporary Operative (ጊዜያዊ ሰራተኛ)</option>
-                      <option value="DAILY_LABORER">Daily Laborer (የቀን ሰራተኛ)</option>
-                      <option value="APPRENTICE">Graduate Apprentice (ተለማማጅ)</option>
-                    </select>
+                      size="sm"
+                      clearable={false}
+                      allowCustom={false}
+                      searchPlaceholder="Search employment basis..."
+                      value={selectedEmpType}
+                      onChange={setSelectedEmpType}
+                      options={[
+                        { value: "PERMANENT", label: "Permanent Staff (ቋሚ ሰራተኛ)" },
+                        { value: "CONTRACT", label: "Project Contract (የኮንትራት ሰራተኛ)" },
+                        { value: "TEMPORARY", label: "Temporary Operative (ጊዜያዊ ሰራተኛ)" },
+                        { value: "DAILY_LABORER", label: "Daily Laborer (የቀን ሰራተኛ)" },
+                        { value: "APPRENTICE", label: "Graduate Apprentice (ተለማማጅ)" },
+                      ]}
+                    />
                   </div>
 
                   <div>
                     <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                       Active Status
                     </label>
-                    <select
+                    <SearchableSelect
                       name="status"
-                      defaultValue={employee.status}
-                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-bold"
-                    >
-                      <option value="ACTIVE">ACTIVE (ንቁ)</option>
-                      <option value="ON_LEAVE">ON_LEAVE (በእረፍት ላይ)</option>
-                      <option value="SUSPENDED">SUSPENDED (የታገደ)</option>
-                      <option value="TRANSFERRED">TRANSFERRED (የተዛወረ)</option>
-                      <option value="TERMINATED">TERMINATED (የተሰናበተ)</option>
-                    </select>
+                      size="sm"
+                      clearable={false}
+                      allowCustom={false}
+                      searchPlaceholder="Search status..."
+                      value={selectedStatus}
+                      onChange={setSelectedStatus}
+                      options={[
+                        { value: "ACTIVE", label: "ACTIVE (ንቁ)" },
+                        { value: "ON_LEAVE", label: "ON_LEAVE (በእረፍት ላይ)" },
+                        { value: "SUSPENDED", label: "SUSPENDED (የታገደ)" },
+                        { value: "TRANSFERRED", label: "TRANSFERRED (የተዛወረ)" },
+                        { value: "TERMINATED", label: "TERMINATED (የተሰናበተ)" },
+                      ]}
+                    />
                   </div>
                 </div>
               </div>
@@ -815,40 +855,48 @@ export function EditEmployeeModal({ employee }: { employee: EmployeeModalData })
                     <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                       Job Grade Band
                     </label>
-                    <select
+                    <SearchableSelect
                       name="grade"
-                      defaultValue={employee.grade || "GRADE-VII"}
-                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
-                    >
-                      {employee.grade && !CANONICAL_GRADES.some((g) => g.code === employee.grade) && (
-                        <option value={employee.grade}>{employee.grade} (Custom)</option>
-                      )}
-                      {CANONICAL_GRADES.map((g) => (
-                        <option key={g.code} value={g.code}>
-                          {g.code} ({g.min.toLocaleString()} - {g.max.toLocaleString()} ETB)
-                        </option>
-                      ))}
-                    </select>
+                      size="sm"
+                      clearable={false}
+                      allowCustom={false}
+                      searchPlaceholder="Search grade..."
+                      value={selectedGrade}
+                      onChange={setSelectedGrade}
+                      options={[
+                        ...(employee.grade && !CANONICAL_GRADES.some((g) => g.code === employee.grade)
+                          ? [{ value: employee.grade, label: `${employee.grade} (Custom)` }]
+                          : []),
+                        ...CANONICAL_GRADES.map((g) => ({
+                          value: g.code,
+                          label: `${g.code} (${g.min.toLocaleString()} - ${g.max.toLocaleString()} ETB)`,
+                        })),
+                      ]}
+                    />
                   </div>
 
                   <div>
                     <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                       Step Scale
                     </label>
-                    <select
+                    <SearchableSelect
                       name="scale"
-                      defaultValue={employee.scale || "Step 1"}
-                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
-                    >
-                      {employee.scale && !CANONICAL_STEPS.some((s) => s.step === employee.scale) && (
-                        <option value={employee.scale}>{employee.scale} (Custom)</option>
-                      )}
-                      {CANONICAL_STEPS.map((s) => (
-                        <option key={s.step} value={s.step}>
-                          {s.label}
-                        </option>
-                      ))}
-                    </select>
+                      size="sm"
+                      clearable={false}
+                      allowCustom={false}
+                      searchPlaceholder="Search step..."
+                      value={selectedScale}
+                      onChange={setSelectedScale}
+                      options={[
+                        ...(employee.scale && !CANONICAL_STEPS.some((s) => s.step === employee.scale)
+                          ? [{ value: employee.scale, label: `${employee.scale} (Custom)` }]
+                          : []),
+                        ...CANONICAL_STEPS.map((s) => ({
+                          value: s.step,
+                          label: s.label,
+                        })),
+                      ]}
+                    />
                   </div>
 
                   <div>

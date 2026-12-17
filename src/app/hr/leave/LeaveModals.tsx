@@ -33,6 +33,7 @@ import {
   Edit3,
 } from "lucide-react";
 import { EthiopianDatePicker } from "@/components/common/EthiopianDatePicker";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 import {
   LEAVE_REGULATIONS_PROCLAMATION_1156,
   calculateSickLeavePayTiers,
@@ -182,19 +183,23 @@ export function ApplyLeaveModal({
                 <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
                   Applicant Employee (ያመለከተው ሠራተኛ) *
                 </label>
-                <select
+                <SearchableSelect
                   name="employeeId"
                   required
+                  size="sm"
+                  allowCustom={false}
                   value={selectedEmployeeId}
-                  onChange={(e) => setSelectedEmployeeId(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
-                >
-                  {employees.map((emp) => (
-                    <option key={emp.id} value={emp.id}>
-                      {emp.name} ({emp.employeeCode}) • {emp.department} • Bal: {emp.remainingAnnualBalance}d
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setSelectedEmployeeId(val)}
+                  placeholder="-- Search Applicant Employee --"
+                  searchPlaceholder="Search name, code, department..."
+                  options={employees.map((emp) => ({
+                    value: emp.id,
+                    label: `${emp.name} (${emp.employeeCode})`,
+                    subLabel: emp.department,
+                    badge: `Bal: ${emp.remainingAnnualBalance}d`,
+                    badgeColor: "emerald" as const,
+                  }))}
+                />
               </div>
 
               {/* Selected Employee Live Accrual Telemetry Banner */}

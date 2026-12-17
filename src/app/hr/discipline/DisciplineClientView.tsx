@@ -31,6 +31,7 @@ import {
   DisciplinaryRecordCertificateModal,
   DisciplinaryRecordCertificateData,
 } from "@/components/common/DisciplinaryRecordCertificateModal";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 import {
   RecordHearingModal,
   StatusActionModal,
@@ -320,31 +321,44 @@ export function DisciplineClientView({
               />
             </div>
 
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <select
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                className="px-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg"
-              >
-                <option value="ALL">All Offense Categories</option>
-                {Object.entries(STATUTORY_OFFENSE_CATEGORIES).map(([key, def]) => (
-                  <option key={key} value={def.category}>
-                    {def.nameEn}
-                  </option>
-                ))}
-              </select>
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <div className="w-56">
+                <SearchableSelect
+                  size="sm"
+                  allowCustom={false}
+                  clearable={false}
+                  value={categoryFilter}
+                  onChange={(val) => setCategoryFilter(val || "ALL")}
+                  placeholder="All Offense Categories"
+                  searchPlaceholder="Search offense category..."
+                  options={[
+                    { value: "ALL", label: "All Offense Categories" },
+                    ...Object.entries(STATUTORY_OFFENSE_CATEGORIES).map(([, def]) => ({
+                      value: def.category,
+                      label: def.nameEn,
+                    })),
+                  ]}
+                />
+              </div>
 
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg font-medium"
-              >
-                <option value="ALL">All Case Statuses</option>
-                <option value="ACTIVE">Active (In Force)</option>
-                <option value="SANCTION_APPROVED">Sanction Approved</option>
-                <option value="APPEALED">Appealed</option>
-                <option value="CLEARED_EXONERATED">Exonerated</option>
-              </select>
+              <div className="w-44">
+                <SearchableSelect
+                  size="sm"
+                  allowCustom={false}
+                  clearable={false}
+                  value={statusFilter}
+                  onChange={(val) => setStatusFilter(val || "ALL")}
+                  placeholder="All Case Statuses"
+                  searchPlaceholder="Search status..."
+                  options={[
+                    { value: "ALL", label: "All Case Statuses" },
+                    { value: "ACTIVE", label: "Active (In Force)" },
+                    { value: "SANCTION_APPROVED", label: "Sanction Approved" },
+                    { value: "APPEALED", label: "Appealed" },
+                    { value: "CLEARED_EXONERATED", label: "Exonerated" },
+                  ]}
+                />
+              </div>
             </div>
           </div>
 

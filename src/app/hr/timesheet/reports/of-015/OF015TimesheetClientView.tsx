@@ -32,6 +32,7 @@ import {
   buildOF015TimesheetExcelXml,
   downloadStyledExcelFile,
 } from "@/lib/styledExcelExport";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 
 export interface SerializedOF015Timesheet {
   id: string;
@@ -443,29 +444,37 @@ export function OF015TimesheetClientView({
               />
             </div>
 
-            <select
-              value={periodFilter}
-              onChange={(e) => setPeriodFilter(e.target.value)}
-              className="px-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
-            >
-              <option value="ALL">All Payroll Periods</option>
-              {uniquePeriods.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
+            <div className="min-w-[180px]">
+              <SearchableSelect
+                size="sm"
+                clearable={false}
+                allowCustom={false}
+                searchPlaceholder="Search payroll period..."
+                value={periodFilter}
+                onChange={setPeriodFilter}
+                options={[
+                  { value: "ALL", label: "All Payroll Periods" },
+                  ...uniquePeriods.map((p) => ({ value: p, label: p })),
+                ]}
+              />
+            </div>
 
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="APPROVED">Approved</option>
-              <option value="SUBMITTED">Submitted</option>
-              <option value="DRAFT">Draft</option>
-            </select>
+            <div className="min-w-[150px]">
+              <SearchableSelect
+                size="sm"
+                clearable={false}
+                allowCustom={false}
+                searchPlaceholder="Search status..."
+                value={statusFilter}
+                onChange={setStatusFilter}
+                options={[
+                  { value: "ALL", label: "All Statuses" },
+                  { value: "APPROVED", label: "Approved" },
+                  { value: "SUBMITTED", label: "Submitted" },
+                  { value: "DRAFT", label: "Draft" },
+                ]}
+              />
+            </div>
           </div>
         </div>
       </div>

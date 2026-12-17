@@ -29,6 +29,7 @@ import {
   downloadStyledExcelFile,
   OF020ManpowerItem,
 } from "@/lib/styledExcelExport";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 
 export interface SerializedManpowerDossier {
   id: string;
@@ -358,44 +359,61 @@ export function OF020ManpowerClientView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-2">
-              <Filter className="w-4 h-4 text-slate-400" />
-              <select
-                value={selectedProjectId}
-                onChange={(e) => setSelectedProjectId(e.target.value)}
-                className="text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"
-              >
-                <option value="ALL">All Projects ({projects.length})</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    [{p.code}] {p.name}
-                  </option>
-                ))}
-              </select>
+            <div className="flex items-center gap-2 min-w-[220px]">
+              <Filter className="w-4 h-4 text-slate-400 shrink-0" />
+              <div className="flex-1">
+                <SearchableSelect
+                  size="sm"
+                  clearable={false}
+                  allowCustom={false}
+                  searchPlaceholder="Search project..."
+                  value={selectedProjectId}
+                  onChange={setSelectedProjectId}
+                  options={[
+                    { value: "ALL", label: `All Projects (${projects.length})` },
+                    ...projects.map((p) => ({
+                      value: p.id,
+                      label: `[${p.code}] ${p.name}`,
+                    })),
+                  ]}
+                />
+              </div>
             </div>
 
-            <select
-              value={selectedShift}
-              onChange={(e) => setSelectedShift(e.target.value)}
-              className="text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"
-            >
-              <option value="ALL">All Shifts</option>
-              <option value="DAY_SHIFT">Day Shift</option>
-              <option value="NIGHT_SHIFT">Night Shift</option>
-              <option value="EXTENDED_OVERTIME">Extended Overtime</option>
-            </select>
+            <div className="min-w-[165px]">
+              <SearchableSelect
+                size="sm"
+                clearable={false}
+                allowCustom={false}
+                searchPlaceholder="Search shift..."
+                value={selectedShift}
+                onChange={setSelectedShift}
+                options={[
+                  { value: "ALL", label: "All Shifts" },
+                  { value: "DAY_SHIFT", label: "Day Shift" },
+                  { value: "NIGHT_SHIFT", label: "Night Shift" },
+                  { value: "EXTENDED_OVERTIME", label: "Extended Overtime" },
+                ]}
+              />
+            </div>
 
-            <select
-              value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value)}
-              className="text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="DRAFT">Draft</option>
-              <option value="SUBMITTED">Submitted</option>
-              <option value="VERIFIED">Verified</option>
-              <option value="APPROVED">Approved</option>
-            </select>
+            <div className="min-w-[155px]">
+              <SearchableSelect
+                size="sm"
+                clearable={false}
+                allowCustom={false}
+                searchPlaceholder="Search status..."
+                value={selectedStatus}
+                onChange={setSelectedStatus}
+                options={[
+                  { value: "ALL", label: "All Statuses" },
+                  { value: "DRAFT", label: "Draft" },
+                  { value: "SUBMITTED", label: "Submitted" },
+                  { value: "VERIFIED", label: "Verified" },
+                  { value: "APPROVED", label: "Approved" },
+                ]}
+              />
+            </div>
           </div>
         </div>
 

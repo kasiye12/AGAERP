@@ -35,6 +35,7 @@ import {
   OF014PayrollRowData,
   OF014PayrollReportData,
 } from "@/lib/styledExcelExport";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 
 export interface SerializedOF014PayrollRecord {
   id: string;
@@ -302,22 +303,25 @@ export function OF014ClientView({
         {/* Action Controls & Period Selector */}
         <div className="flex items-center gap-2.5 flex-wrap">
           {/* Quick Period Picker */}
-          <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 shadow-xs text-xs font-bold">
-            <Calendar className="w-4 h-4 text-blue-600" />
-            <select
-              value={`${month}-${year}`}
-              onChange={(e) => {
-                const [m, y] = e.target.value.split("-");
-                window.location.href = `/hr/payroll/reports/of-014?month=${m}&year=${y}`;
-              }}
-              className="bg-transparent focus:outline-none cursor-pointer font-bold text-slate-900 dark:text-white"
-            >
-              {availablePeriods.map((p) => (
-                <option key={`${p.month}-${p.year}`} value={`${p.month}-${p.year}`} className="dark:bg-slate-900">
-                  {p.monthNameAm} ({p.monthNameEn}) {p.year} ዓ.ም
-                </option>
-              ))}
-            </select>
+          <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-800 shadow-xs text-xs font-bold">
+            <Calendar className="w-4 h-4 text-blue-600 shrink-0" />
+            <div className="min-w-[215px]">
+              <SearchableSelect
+                size="sm"
+                clearable={false}
+                allowCustom={false}
+                searchPlaceholder="Search payroll period..."
+                value={`${month}-${year}`}
+                onChange={(val) => {
+                  const [m, y] = val.split("-");
+                  window.location.href = `/hr/payroll/reports/of-014?month=${m}&year=${y}`;
+                }}
+                options={availablePeriods.map((p) => ({
+                  value: `${p.month}-${p.year}`,
+                  label: `${p.monthNameAm} (${p.monthNameEn}) ${p.year} ዓ.ም`,
+                }))}
+              />
+            </div>
           </div>
 
           <button
@@ -467,31 +471,35 @@ export function OF014ClientView({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <select
-                value={departmentFilter}
-                onChange={(e) => setDepartmentFilter(e.target.value)}
-                className="px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer"
-              >
-                <option value="ALL">All Departments</option>
-                {departments.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </select>
+              <div className="min-w-[185px]">
+                <SearchableSelect
+                  size="sm"
+                  clearable={false}
+                  allowCustom={false}
+                  searchPlaceholder="Search department..."
+                  value={departmentFilter}
+                  onChange={setDepartmentFilter}
+                  options={[
+                    { value: "ALL", label: "All Departments" },
+                    ...departments.map((d) => ({ value: d, label: d })),
+                  ]}
+                />
+              </div>
 
-              <select
-                value={projectFilter}
-                onChange={(e) => setProjectFilter(e.target.value)}
-                className="px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer"
-              >
-                <option value="ALL">All Project Sites</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+              <div className="min-w-[195px]">
+                <SearchableSelect
+                  size="sm"
+                  clearable={false}
+                  allowCustom={false}
+                  searchPlaceholder="Search project site..."
+                  value={projectFilter}
+                  onChange={setProjectFilter}
+                  options={[
+                    { value: "ALL", label: "All Project Sites" },
+                    ...projects.map((p) => ({ value: p.id, label: p.name })),
+                  ]}
+                />
+              </div>
 
               {(search || departmentFilter !== "ALL" || projectFilter !== "ALL") && (
                 <button

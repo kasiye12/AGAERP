@@ -33,6 +33,7 @@ import {
   EditTimesheetModal,
   TimeSheetEmployeeOption,
 } from "./TimeSheetModals";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 import {
   TimeSheetCertificateModal,
   TimeSheetCertificateData,
@@ -380,39 +381,57 @@ export default function TimeSheetClientView({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <select
-                value={departmentFilter}
-                onChange={(e) => setDepartmentFilter(e.target.value)}
-                className="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500"
-              >
-                <option value="ALL">All Departments</option>
-                {departments.map((d) => (
-                  <option key={d} value={d}>{d}</option>
-                ))}
-              </select>
+              <div className="w-48">
+                <SearchableSelect
+                  size="sm"
+                  allowCustom={false}
+                  clearable={false}
+                  value={departmentFilter}
+                  onChange={(val) => setDepartmentFilter(val || "ALL")}
+                  placeholder="All Departments"
+                  searchPlaceholder="Search department..."
+                  options={[
+                    { value: "ALL", label: "All Departments" },
+                    ...departments.map((d) => ({ value: d, label: d })),
+                  ]}
+                />
+              </div>
 
-              <select
-                value={monthFilter}
-                onChange={(e) => setMonthFilter(e.target.value)}
-                className="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 cursor-pointer text-xs font-semibold"
-              >
-                <option value="ALL">All Ethiopian Months (ሁሉም ወራት)</option>
-                {ETHIOPIAN_PAYROLL_MONTHS.map((m) => (
-                  <option key={m.id} value={String(m.id)}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
+              <div className="w-56">
+                <SearchableSelect
+                  size="sm"
+                  allowCustom={false}
+                  clearable={false}
+                  value={monthFilter}
+                  onChange={(val) => setMonthFilter(val || "ALL")}
+                  placeholder="All Ethiopian Months"
+                  searchPlaceholder="Search Ethiopian month..."
+                  options={[
+                    { value: "ALL", label: "All Ethiopian Months (ሁሉም ወራት)" },
+                    ...ETHIOPIAN_PAYROLL_MONTHS.map((m) => ({
+                      value: String(m.id),
+                      label: m.label,
+                    })),
+                  ]}
+                />
+              </div>
 
-              <select
-                value={syncFilter}
-                onChange={(e) => setSyncFilter(e.target.value)}
-                className="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500"
-              >
-                <option value="ALL">All Payroll Statuses</option>
-                <option value="SYNCED">Synced to Payroll</option>
-                <option value="PENDING">Pending Payroll Sync</option>
-              </select>
+              <div className="w-44">
+                <SearchableSelect
+                  size="sm"
+                  allowCustom={false}
+                  clearable={false}
+                  value={syncFilter}
+                  onChange={(val) => setSyncFilter(val || "ALL")}
+                  placeholder="All Payroll Statuses"
+                  searchPlaceholder="Search status..."
+                  options={[
+                    { value: "ALL", label: "All Payroll Statuses" },
+                    { value: "SYNCED", label: "Synced to Payroll" },
+                    { value: "PENDING", label: "Pending Payroll Sync" },
+                  ]}
+                />
+              </div>
             </div>
           </div>
 

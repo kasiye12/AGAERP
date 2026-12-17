@@ -32,6 +32,7 @@ import {
   ClearanceCertificateModal,
   ClearanceCertificateData,
 } from "@/components/common/ClearanceCertificateModal";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 import {
   InitiateClearanceModal,
   DepartmentChecklistModal,
@@ -369,30 +370,43 @@ export function ClearanceClientView({
               />
             </div>
 
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <select
-                value={typeFilter}
-                onChange={(e) => setTypeFilter(e.target.value)}
-                className="px-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg"
-              >
-                <option value="ALL">All Exit Categories</option>
-                {Object.entries(STATUTORY_TERMINATION_TYPES).map(([key, def]) => (
-                  <option key={key} value={key}>
-                    {def.nameEn}
-                  </option>
-                ))}
-              </select>
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <div className="w-56">
+                <SearchableSelect
+                  size="sm"
+                  allowCustom={false}
+                  clearable={false}
+                  value={typeFilter}
+                  onChange={(val) => setTypeFilter(val || "ALL")}
+                  placeholder="All Exit Categories"
+                  searchPlaceholder="Search exit category..."
+                  options={[
+                    { value: "ALL", label: "All Exit Categories" },
+                    ...Object.entries(STATUTORY_TERMINATION_TYPES).map(([key, def]) => ({
+                      value: key,
+                      label: def.nameEn,
+                    })),
+                  ]}
+                />
+              </div>
 
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg font-medium"
-              >
-                <option value="ALL">All Case Statuses</option>
-                <option value="CLEARANCE_IN_PROGRESS">In Progress</option>
-                <option value="DEPARTMENTALLY_CLEARED">Departmentally Cleared</option>
-                <option value="TERMINAL_PAY_DISBURSED">Paid / Disbursed</option>
-              </select>
+              <div className="w-48">
+                <SearchableSelect
+                  size="sm"
+                  allowCustom={false}
+                  clearable={false}
+                  value={statusFilter}
+                  onChange={(val) => setStatusFilter(val || "ALL")}
+                  placeholder="All Case Statuses"
+                  searchPlaceholder="Search status..."
+                  options={[
+                    { value: "ALL", label: "All Case Statuses" },
+                    { value: "CLEARANCE_IN_PROGRESS", label: "In Progress" },
+                    { value: "DEPARTMENTALLY_CLEARED", label: "Departmentally Cleared" },
+                    { value: "TERMINAL_PAY_DISBURSED", label: "Paid / Disbursed" },
+                  ]}
+                />
+              </div>
             </div>
           </div>
 
