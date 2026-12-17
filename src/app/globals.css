@@ -552,5 +552,38 @@ body {
     page-break-inside: avoid !important;
     break-inside: avoid !important;
   }
+
+  /* ========================================================================= */
+  /* OFFICIAL LETTERHEAD SINGLE-PAGE PRINT FITTING */
+  /* ========================================================================= */
+  .company-letterhead-sheet {
+    min-height: 0 !important;
+    height: auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+  }
+
+  .company-letterhead-inner {
+    min-height: 0 !important;
+    height: auto !important;
+  }
+
+  .company-letterhead-single {
+    max-height: 258mm !important;
+    overflow: hidden !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+    transform: none !important;
+  }
+
+  .company-letterhead-single .company-letterhead-banner {
+    max-height: 92px !important;
+  }
 }
 

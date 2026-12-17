@@ -41,6 +41,7 @@ export interface CompanyLetterheadProps {
   children: React.ReactNode;
   settings?: LetterheadSettings;
   className?: string;
+  singlePagePrint?: boolean;
 }
 
 export function CompanyLetterhead({
@@ -50,6 +51,7 @@ export function CompanyLetterhead({
   children,
   settings: propSettings = {},
   className = "",
+  singlePagePrint = false,
 }: CompanyLetterheadProps) {
   const dynamicSettings = useCompanySettings(propSettings);
   const settings = { ...dynamicSettings, ...propSettings };
@@ -77,11 +79,12 @@ export function CompanyLetterhead({
     settings.fullLetterheadUrl || "/images/company/aga-full-1794221674442.png?t=1794221964816";
 
   const formattedDate = dateStr || formatDeterministicDate(new Date());
+  const singleCls = singlePagePrint ? "company-letterhead-single" : "";
 
   // Reference & Date Block (Right Aligned per Official Ethiopian Letter Standard)
   const ReferenceAndDateBlock = (
-    <div className="flex justify-end mb-6 text-xs sm:text-sm print:mb-4">
-      <div className="space-y-1.5 text-right font-medium min-w-[240px]">
+    <div className="flex justify-end mb-6 text-xs sm:text-sm print:mb-2 print:text-xs">
+      <div className="space-y-1.5 print:space-y-0.5 text-right font-medium min-w-[240px]">
         <div className="flex items-center justify-end gap-2">
           <span className="font-bold text-blue-900">ቁጥር/Ref. No.:</span>
           <span className="font-mono font-bold text-gray-900 border-b border-gray-400 min-w-[130px] inline-block text-left pl-1">
@@ -102,7 +105,7 @@ export function CompanyLetterhead({
   if (letterheadStyle === "FULL_STATIONERY") {
     return (
       <div
-        className={`relative bg-white text-gray-900 shadow-xl rounded-lg border border-gray-200 overflow-hidden font-sans print:shadow-none print:border-none print:m-0 print:rounded-none ${className}`}
+        className={`company-letterhead-sheet ${singleCls} relative bg-white text-gray-900 shadow-xl rounded-lg border border-gray-200 overflow-hidden font-sans print:shadow-none print:border-none print:m-0 print:rounded-none ${className}`}
         style={{
           width: "100%",
           maxWidth: "850px",
@@ -120,12 +123,12 @@ export function CompanyLetterhead({
             </span>
           </div>
         )}
-        <div className="relative z-10 flex flex-col justify-between min-h-[1100px] pt-32 pb-32 px-8 sm:px-12 print:pt-32 print:pb-32 print:px-8">
+        <div className="company-letterhead-inner relative z-10 flex flex-col justify-between min-h-[1100px] pt-32 pb-32 px-8 sm:px-12 print:pt-24 print:pb-20 print:px-7">
           <div>{ReferenceAndDateBlock}</div>
-          <div className="flex-1 my-4 text-gray-800 leading-relaxed text-sm sm:text-base">
+          <div className="flex-1 my-4 print:my-1 text-gray-800 leading-relaxed text-sm sm:text-base print:text-[13px] print:leading-snug">
             {children}
           </div>
-          <div className="h-4" />
+          <div className="h-4 print:h-1" />
         </div>
       </div>
     );
@@ -135,7 +138,7 @@ export function CompanyLetterhead({
   if (letterheadStyle === "GRAPHIC_BANNER") {
     return (
       <div
-        className={`relative bg-white text-gray-900 shadow-xl rounded-lg border border-gray-200 overflow-hidden font-sans print:shadow-none print:border-none print:m-0 print:rounded-none ${className}`}
+        className={`company-letterhead-sheet ${singleCls} relative bg-white text-gray-900 shadow-xl rounded-lg border border-gray-200 overflow-hidden font-sans print:shadow-none print:border-none print:m-0 print:rounded-none ${className}`}
         style={{
           width: "100%",
           maxWidth: "850px",
@@ -151,15 +154,15 @@ export function CompanyLetterhead({
           </div>
         )}
 
-        <div className="relative z-10 flex flex-col justify-between min-h-[1100px] p-6 sm:p-10 print:p-6">
+        <div className="company-letterhead-inner relative z-10 flex flex-col justify-between min-h-[1100px] p-6 sm:p-10 print:p-3">
           {/* Top Authentic Graphic Header Banner */}
           <div>
-            <div className="w-full mb-3 overflow-hidden rounded-t">
+            <div className="w-full mb-3 print:mb-1.5 overflow-hidden rounded-t">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={headerImageUrl}
                 alt={`${companyNameEn} Official Letterhead Header`}
-                className="w-full h-auto object-contain block select-none pointer-events-none"
+                className="company-letterhead-banner w-full h-auto object-contain block select-none pointer-events-none"
                 style={{ maxHeight: "155px" }}
               />
             </div>
@@ -167,18 +170,18 @@ export function CompanyLetterhead({
           </div>
 
           {/* Letter Body Content */}
-          <div className="flex-1 my-4 text-gray-800 leading-relaxed text-sm sm:text-base">
+          <div className="flex-1 my-4 print:my-1 text-gray-800 leading-relaxed text-sm sm:text-base print:text-[13px] print:leading-snug">
             {children}
           </div>
 
           {/* Bottom Authentic Graphic Footer Banner */}
           {showFooterSwoosh && (
-            <div className="mt-8 pt-2 overflow-hidden rounded-b">
+            <div className="mt-8 pt-2 print:mt-3 print:pt-1 overflow-hidden rounded-b">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={footerImageUrl}
                 alt={`${companyNameEn} Official Letterhead Footer`}
-                className="w-full h-auto object-contain block select-none pointer-events-none"
+                className="company-letterhead-banner w-full h-auto object-contain block select-none pointer-events-none"
                 style={{ maxHeight: "155px" }}
               />
             </div>
@@ -191,7 +194,7 @@ export function CompanyLetterhead({
   // MODE 3: Digital Vector & SVG Styled (Customizable CSS & Accent colors)
   return (
     <div
-      className={`relative bg-white text-gray-900 shadow-xl rounded-lg border border-gray-200 overflow-hidden font-sans print:shadow-none print:border-none print:m-0 print:rounded-none ${className}`}
+      className={`company-letterhead-sheet ${singleCls} relative bg-white text-gray-900 shadow-xl rounded-lg border border-gray-200 overflow-hidden font-sans print:shadow-none print:border-none print:m-0 print:rounded-none ${className}`}
       style={{
         width: "100%",
         maxWidth: "850px",
@@ -207,7 +210,7 @@ export function CompanyLetterhead({
         </div>
       )}
 
-      <div className="relative z-10 flex flex-col justify-between min-h-[1100px] p-8 sm:p-12 print:p-8">
+      <div className="company-letterhead-inner relative z-10 flex flex-col justify-between min-h-[1100px] p-8 sm:p-12 print:p-4">
         <div>
           <div className="flex items-center justify-between gap-4 pb-2">
             {/* Left: Corporate Official Emblem */}
@@ -303,7 +306,7 @@ export function CompanyLetterhead({
 
           {/* Red Accent Horizontal Divider Bar */}
           <div
-            className="w-full h-1.5 rounded-full mb-6"
+            className="w-full h-1.5 rounded-full mb-6 print:mb-2"
             style={{ backgroundColor: headerAccentColor }}
           />
 
@@ -311,12 +314,12 @@ export function CompanyLetterhead({
         </div>
 
         {/* Letter Body Content */}
-        <div className="flex-1 my-4 text-gray-800 leading-relaxed text-sm sm:text-base">
+        <div className="flex-1 my-4 print:my-1 text-gray-800 leading-relaxed text-sm sm:text-base print:text-[13px] print:leading-snug">
           {children}
         </div>
 
         {/* Bottom Vector / CSS Footer */}
-        <div className="mt-12 pt-4">
+        <div className="mt-12 pt-4 print:mt-3 print:pt-2">
           {showFooterSwoosh ? (
             <div className="relative rounded-2xl overflow-hidden bg-gradient-to-r from-red-600 via-blue-800 to-blue-900 text-white shadow-md p-4 print:bg-blue-900 print:text-white">
               <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pb-3 border-b border-white/20">

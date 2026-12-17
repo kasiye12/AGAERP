@@ -1039,7 +1039,7 @@ export function OfficialLettersClientView({
 
           {/* Right Column: Live Letterhead Preview (7 cols) */}
           <div className="lg:col-span-7 flex flex-col items-center">
-            <div className="w-full flex flex-wrap justify-between items-center gap-2 mb-2 px-2 text-xs text-gray-500">
+            <div className="print:hidden w-full flex flex-wrap justify-between items-center gap-2 mb-2 px-2 text-xs text-gray-500">
               <span className="font-semibold text-gray-700 dark:text-gray-300">
                 Live Letterhead Preview (ትክክለኛ የደብዳቤው ገጽታ)
               </span>
@@ -1066,47 +1066,48 @@ export function OfficialLettersClientView({
               referenceNo={customRefNo}
               dateEt={dateEt}
               settings={settings}
-              className="transform origin-top scale-90 sm:scale-100 transition-transform"
+              singlePagePrint
+              className="transform origin-top scale-90 sm:scale-100 transition-transform print:scale-100"
             >
               {/* Recipient Details */}
-              <div className="mb-6 space-y-1">
-                <p className="font-bold text-base text-gray-900 border-b-2 border-blue-900 inline-block pb-0.5">
+              <div className="mb-6 print:mb-2 space-y-1 print:space-y-0.5 print:text-xs">
+                <p className="font-bold text-base print:text-sm text-gray-900 border-b-2 border-blue-900 inline-block pb-0.5">
                   {recipientName}
                 </p>
                 {recipientAddress && (
-                  <p className="font-bold text-gray-800 underline">
+                  <p className="font-bold text-gray-800 underline print:text-xs">
                     {recipientAddress}
                   </p>
                 )}
               </div>
 
               {/* Subject */}
-              <div className="text-center my-6">
-                <span className="font-bold text-base text-gray-900 underline decoration-2 inline-block">
+              <div className="text-center my-6 print:my-2">
+                <span className="font-bold text-base print:text-sm text-gray-900 underline decoration-2 inline-block">
                   {subject}
                 </span>
               </div>
 
               {/* Paragraphs */}
-              <div className="space-y-4 text-justify leading-relaxed whitespace-pre-line text-sm sm:text-base font-serif">
+              <div className="space-y-4 print:space-y-2 text-justify leading-relaxed whitespace-pre-line text-sm sm:text-base font-serif print:text-[12px] print:leading-[1.38]">
                 {bodyText}
               </div>
 
               {/* Salutation & Sign-off */}
-              <div className="mt-8 text-right font-serif">
-                <p className="mb-8">ከሰላምታ ጋር</p>
-                <div className="inline-block text-center border-t border-gray-400 pt-2 min-w-[200px]">
-                  <p className="font-bold text-gray-900">{signatoryName}</p>
-                  <p className="text-xs text-gray-700">{signatoryTitle}</p>
+              <div className="mt-8 print:mt-3 text-right font-serif print:text-xs">
+                <p className="mb-8 print:mb-4">ከሰላምታ ጋር</p>
+                <div className="inline-block text-center border-t border-gray-400 pt-2 print:pt-1 min-w-[200px]">
+                  <p className="font-bold text-gray-900 print:text-xs">{signatoryName}</p>
+                  <p className="text-xs print:text-[11px] text-gray-700">{signatoryTitle}</p>
                   <p className="text-[10px] text-gray-500">ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች</p>
                 </div>
               </div>
 
               {/* CCs Section */}
               {ccs.length > 0 && (
-                <div className="mt-8 pt-4 border-t border-gray-200 text-xs font-serif text-gray-800">
-                  <p className="font-bold mb-1">እንዲያውቁት / ግልባጭ፡</p>
-                  <ul className="space-y-0.5 pl-4 list-disc text-[11px] text-gray-700">
+                <div className="mt-8 pt-4 print:mt-3 print:pt-2 border-t border-gray-200 text-xs font-serif text-gray-800">
+                  <p className="font-bold mb-1 print:mb-0.5 print:text-[11px]">እንዲያውቁት / ግልባጭ፡</p>
+                  <ul className="space-y-0.5 print:space-y-0 pl-4 list-disc text-[11px] print:text-[10px] text-gray-700">
                     {ccs.map((cc, idx) => (
                       <li key={idx}>{cc}</li>
                     ))}
@@ -1120,7 +1121,7 @@ export function OfficialLettersClientView({
 
       {/* Mode 3: Standalone Preview & Print View */}
       {viewMode === "preview" && selectedLetter && (
-        <div className="flex flex-col items-center space-y-4">
+        <div className="flex flex-col items-center space-y-4 print:block print:space-y-0">
           <div className="w-full max-w-4xl flex items-center justify-between print:hidden bg-blue-50 dark:bg-slate-800 p-4 rounded-xl border border-blue-200 dark:border-slate-700">
             <div>
               <span className="text-xs text-blue-800 dark:text-blue-300 font-semibold">
@@ -1151,47 +1152,48 @@ export function OfficialLettersClientView({
             referenceNo={selectedLetter.referenceNo}
             dateEt={selectedLetter.dateEt || undefined}
             settings={settings}
+            singlePagePrint
             className="print:shadow-none print:border-none"
           >
             {/* Recipient Details */}
-            <div className="mb-6 space-y-1">
-              <p className="font-bold text-base text-gray-900 border-b-2 border-blue-900 inline-block pb-0.5">
+            <div className="mb-6 print:mb-2 space-y-1 print:space-y-0.5 print:text-xs">
+              <p className="font-bold text-base print:text-sm text-gray-900 border-b-2 border-blue-900 inline-block pb-0.5">
                 {selectedLetter.recipientName}
               </p>
               {selectedLetter.recipientAddress && (
-                <p className="font-bold text-gray-800 underline">
+                <p className="font-bold text-gray-800 underline print:text-xs">
                   {selectedLetter.recipientAddress}
                 </p>
               )}
             </div>
 
             {/* Subject */}
-            <div className="text-center my-6">
-              <span className="font-bold text-base text-gray-900 underline decoration-2 inline-block">
+            <div className="text-center my-6 print:my-2">
+              <span className="font-bold text-base print:text-sm text-gray-900 underline decoration-2 inline-block">
                 {selectedLetter.subject}
               </span>
             </div>
 
             {/* Paragraphs */}
-            <div className="space-y-4 text-justify leading-relaxed whitespace-pre-line text-sm sm:text-base font-serif">
+            <div className="space-y-4 print:space-y-2 text-justify leading-relaxed whitespace-pre-line text-sm sm:text-base font-serif print:text-[12px] print:leading-[1.38]">
               {selectedLetter.bodyText}
             </div>
 
             {/* Salutation & Sign-off */}
-            <div className="mt-8 text-right font-serif">
-              <p className="mb-8">ከሰላምታ ጋር</p>
-              <div className="inline-block text-center border-t border-gray-400 pt-2 min-w-[200px]">
-                <p className="font-bold text-gray-900">{selectedLetter.signatoryName}</p>
-                <p className="text-xs text-gray-700">{selectedLetter.signatoryTitle}</p>
+            <div className="mt-8 print:mt-3 text-right font-serif print:text-xs">
+              <p className="mb-8 print:mb-4">ከሰላምታ ጋር</p>
+              <div className="inline-block text-center border-t border-gray-400 pt-2 print:pt-1 min-w-[200px]">
+                <p className="font-bold text-gray-900 print:text-xs">{selectedLetter.signatoryName}</p>
+                <p className="text-xs print:text-[11px] text-gray-700">{selectedLetter.signatoryTitle}</p>
                 <p className="text-[10px] text-gray-500">ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች</p>
               </div>
             </div>
 
             {/* CCs Section */}
             {selectedLetter.ccRecipients && selectedLetter.ccRecipients.length > 0 && (
-              <div className="mt-8 pt-4 border-t border-gray-200 text-xs font-serif text-gray-800">
-                <p className="font-bold mb-1">እንዲያውቁት / ግልባጭ፡</p>
-                <ul className="space-y-0.5 pl-4 list-disc text-[11px] text-gray-700">
+              <div className="mt-8 pt-4 print:mt-3 print:pt-2 border-t border-gray-200 text-xs font-serif text-gray-800">
+                <p className="font-bold mb-1 print:mb-0.5 print:text-[11px]">እንዲያውቁት / ግልባጭ፡</p>
+                <ul className="space-y-0.5 print:space-y-0 pl-4 list-disc text-[11px] print:text-[10px] text-gray-700">
                   {selectedLetter.ccRecipients.map((cc, idx) => (
                     <li key={idx}>{cc}</li>
                   ))}
