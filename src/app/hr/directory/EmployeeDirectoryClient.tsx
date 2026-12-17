@@ -714,7 +714,7 @@ export default function EmployeeDirectoryClient({
               Labour Proclamation No. 1156/2019
             </span>
             <p className="text-[11px] leading-relaxed text-gray-500 dark:text-gray-400">
-              Maximum standard working hours are 48 hours per week (8 hours/day). Statutory probation period is capped at 60 calendar days with full remuneration rights.
+              Maximum standard working hours are 48 hours per week (8 hours/day). Statutory probation period is capped at 60 working days (60 የሥራ ቀናት) with full remuneration rights under Art. 11(3).
             </p>
           </div>
           <div className="p-3 rounded-lg bg-gray-50 dark:bg-slate-800/60 border border-gray-100 dark:border-slate-800">

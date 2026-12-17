@@ -171,6 +171,11 @@ export default async function EmployeeFilePage({
   const basicSalaryNum = Number(emp.basicSalary);
   const hireDate = new Date(emp.hireDate);
   const now = new Date();
+  const daysSinceHire = Math.max(0, Math.floor((now.getTime() - hireDate.getTime()) / 86400000));
+  // Approx. 60 working days (~70 calendar days on Ethiopia's 6-day/48h workweek)
+  const isInProbation =
+    emp.status === "ACTIVE" &&
+    (emp.employmentType === "PROBATION" || daysSinceHire < 70);
   const tenureYears = Math.floor(
     (now.getTime() - hireDate.getTime()) / (1000 * 60 * 60 * 24 * 365.25)
   );
@@ -631,9 +636,15 @@ export default async function EmployeeFilePage({
 
           <div className="p-3 bg-gray-50 dark:bg-slate-800/50 rounded-xl border border-gray-100 dark:border-slate-800">
             <span className="text-gray-400 block text-[10px] uppercase font-bold">Statutory Probation</span>
-            <span className="font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5 block">
-              Confirmed (Art. 11)
-            </span>
+            {isInProbation ? (
+              <span className="font-semibold text-amber-600 dark:text-amber-400 mt-0.5 block">
+                Probation Active (Art. 11 • 60 Working Days)
+              </span>
+            ) : (
+              <span className="font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5 block">
+                Confirmed (Art. 11)
+              </span>
+            )}
           </div>
         </div>
 

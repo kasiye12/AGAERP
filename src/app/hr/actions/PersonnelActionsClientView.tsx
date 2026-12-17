@@ -336,7 +336,7 @@ export default function PersonnelActionsClientView({
                 Phase 161 Enterprise HR
               </span>
               <span className="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                13 Lifecycle Operations
+                16 Lifecycle Operations
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white flex items-center gap-3">
@@ -460,7 +460,7 @@ export default function PersonnelActionsClientView({
       {/* 3. Comprehensive Quick Actions Palette (All 13 Operations) */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
         <div className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3 flex items-center justify-between">
-          <span>Action Dispatcher (የአሰራር ማዕከል - 13 ኦፕሬሽኖች)</span>
+          <span>Action Dispatcher (የአሰራር ማዕከል - 16 ኦፕሬሽኖች)</span>
           <span className="text-[11px] text-slate-400 font-normal">Click any tile to launch specialized intake workflow</span>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">

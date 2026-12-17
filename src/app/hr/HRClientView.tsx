@@ -33,6 +33,7 @@ import {
   Gavel,
   ShieldAlert,
   HardHat,
+  ArrowRightLeft,
 } from "lucide-react";
 import { AddEmployeeModal } from "./directory/EmployeeModals";
 
@@ -245,6 +246,12 @@ export function HRClientView({
             className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-blue-700 dark:text-blue-300 hover:text-blue-800 dark:hover:text-blue-200 transition flex items-center gap-1"
           >
             <Users className="w-3.5 h-3.5" /> Full HR Directory & 360° Profiles &rarr;
+          </Link>
+          <Link
+            href="/hr/actions"
+            className="px-2.5 py-1 rounded-md bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 font-bold text-indigo-800 dark:text-indigo-300 hover:text-indigo-900 transition flex items-center gap-1"
+          >
+            <ArrowRightLeft className="w-3.5 h-3.5 text-indigo-600" /> Personnel Actions &amp; Re-hiring &rarr;
           </Link>
           <Link
             href="/hr/payroll"
@@ -834,6 +841,25 @@ export function HRClientView({
               <p className="text-gray-600 dark:text-gray-400 leading-relaxed">
                 Workers completing probation are entitled to severance pay equal to <strong>30 times the average daily wage</strong> for the first year, 
                 plus one-third for each subsequent year. Full protection against arbitrary dismissal under Article 26.
+              </p>
+            </div>
+
+            <div className="p-3 bg-white dark:bg-slate-900 rounded-lg border border-gray-200 dark:border-slate-800 space-y-1.5 shadow-2xs">
+              <span className="font-bold text-purple-600 dark:text-purple-400 block">
+                5. Statutory Probation & Re-employment (Article 11)
+              </span>
+              <p className="text-gray-600 dark:text-gray-400 leading-relaxed">
+                Written probation period must not exceed <strong>60 consecutive working days (60 የሥራ ቀናት)</strong>.
+                Confirmation takes effect automatically on the 61st working day without written termination; former staff can be formally reactivated via Re-hiring.
+              </p>
+            </div>
+
+            <div className="p-3 bg-white dark:bg-slate-900 rounded-lg border border-gray-200 dark:border-slate-800 space-y-1.5 shadow-2xs">
+              <span className="font-bold text-teal-600 dark:text-teal-400 block">
+                6. Income Tax Schedule &apos;A&apos; & Field Per Diem (Proc. 979/2016 & Reg. 410/2017)
+              </span>
+              <p className="text-gray-600 dark:text-gray-400 leading-relaxed">
+                Graduated PAYE (0%–35%) applies to taxable earnings. Transport allowance up to <strong>2,200 ETB/month</strong> and out-of-station field per diem (<strong>&gt; 25 km</strong>) are tax &amp; pension exempt.
               </p>
             </div>
           </div>
