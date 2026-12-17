@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useEffect } from "react";
@@ -12,6 +13,8 @@ export interface CompanyLogoProps {
   src?: string;
 }
 
+const DEFAULT_LOGO = "/images/company/aga-logo.png";
+
 const SIZE_MAP = {
   xs: 24,
   sm: 32,
@@ -21,20 +24,44 @@ const SIZE_MAP = {
   "2xl": 80,
 };
 
-let cachedLogoUrl: string | null = null;
-let hasInitiatedFetch = false;
+// Shared browser-side request; avoids duplicate API requests.
+let logoFetchPromise: Promise<string | null> | null = null;
 
 export function dispatchCompanyLogoUpdate(newLogoUrl: string) {
-  cachedLogoUrl = newLogoUrl;
-  if (typeof window !== "undefined") {
-    try {
-      localStorage.setItem("aga_company_logo", newLogoUrl);
-    } catch {
-      // LocalStorage access fallback
-    }
-    window.dispatchEvent(new CustomEvent("company-logo-updated", { detail: { logoUrl: newLogoUrl } }));
-    dispatchCompanySettingsUpdate({ logoUrl: newLogoUrl });
+  if (typeof window === "undefined") return;
+
+  try {
+    localStorage.setItem("aga_company_logo", newLogoUrl);
+  } catch {
+    // LocalStorage unavailable
   }
+
+  window.dispatchEvent(
+    new CustomEvent("company-logo-updated", {
+      detail: { logoUrl: newLogoUrl },
+    })
+  );
+
+  dispatchCompanySettingsUpdate({ logoUrl: newLogoUrl });
+}
+
+async function fetchCompanyLogo(): Promise<string | null> {
+  if (!logoFetchPromise) {
+    logoFetchPromise = fetch("/api/company/logo", {
+      cache: "no-store",
+    })
+      .then(async (res) => {
+        if (!res.ok) return null;
+
+        const data = await res.json();
+        return typeof data?.logoUrl === "string" && data.logoUrl.trim()
+          ? data.logoUrl
+          : null;
+      })
+      .catch(() => null);
+  }
+
+  return logoFetchPromise;
 }
 
 export function CompanyLogo({
@@ -45,25 +72,19 @@ export function CompanyLogo({
   showRing = false,
   src,
 }: CompanyLogoProps) {
-  const [currentSrc, setCurrentSrc] = useState<string>(() => {
-    if (src) return src;
-    if (cachedLogoUrl) return cachedLogoUrl;
-    if (typeof window !== "undefined") {
-      try {
-        const stored = localStorage.getItem("aga_company_logo");
-        if (stored) return stored;
-      } catch {
-        // ignore
-      }
-    }
-    return "/images/company/aga-logo.png";
-  });
+  // IMPORTANT:
+  // Always use the same initial value on server and client.
+  const [currentSrc, setCurrentSrc] = useState<string>(
+    src || DEFAULT_LOGO
+  );
 
   const [hasError, setHasError] = useState(false);
   const [fallbackAttempted, setFallbackAttempted] = useState(false);
-  const pixelSize = typeof size === "number" ? size : SIZE_MAP[size] || 48;
 
-  // Sync prop changes
+  const pixelSize =
+    typeof size === "number" ? size : SIZE_MAP[size] || 48;
+
+  // Synchronize explicitly supplied logo URL.
   useEffect(() => {
     if (src) {
       setCurrentSrc(src);
@@ -72,11 +93,55 @@ export function CompanyLogo({
     }
   }, [src]);
 
-  // Listen for admin logo updates across the app
+  // Load saved logo only after hydration.
+  useEffect(() => {
+    if (src) return;
+
+    let cancelled = false;
+
+    async function loadLogo() {
+      // Read browser storage after hydration.
+      try {
+        const stored = localStorage.getItem("aga_company_logo");
+
+        if (!cancelled && stored) {
+          setCurrentSrc(stored);
+          setHasError(false);
+          setFallbackAttempted(false);
+        }
+      } catch {
+        // Continue with API request.
+      }
+
+      // Get the latest company logo from the server.
+      const logoUrl = await fetchCompanyLogo();
+
+      if (!cancelled && logoUrl) {
+        setCurrentSrc(logoUrl);
+        setHasError(false);
+        setFallbackAttempted(false);
+
+        try {
+          localStorage.setItem("aga_company_logo", logoUrl);
+        } catch {
+          // Ignore storage errors.
+        }
+      }
+    }
+
+    loadLogo();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [src]);
+
+  // Listen for administrator logo updates.
   useEffect(() => {
     function handleUpdate(e: Event) {
       const customEvent = e as CustomEvent<{ logoUrl: string }>;
       const updatedUrl = customEvent.detail?.logoUrl;
+
       if (updatedUrl) {
         setCurrentSrc(updatedUrl);
         setHasError(false);
@@ -84,36 +149,12 @@ export function CompanyLogo({
       }
     }
 
-    if (typeof window !== "undefined") {
-      window.addEventListener("company-logo-updated", handleUpdate);
-      return () => {
-        window.removeEventListener("company-logo-updated", handleUpdate);
-      };
-    }
+    window.addEventListener("company-logo-updated", handleUpdate);
+
+    return () => {
+      window.removeEventListener("company-logo-updated", handleUpdate);
+    };
   }, []);
-
-  // Fetch initial logo once on app load
-  useEffect(() => {
-    if (src) return;
-
-    if (!hasInitiatedFetch && typeof window !== "undefined") {
-      hasInitiatedFetch = true;
-      fetch("/api/company/logo")
-        .then((res) => res.json())
-        .then((data) => {
-          if (data?.logoUrl) {
-            cachedLogoUrl = data.logoUrl;
-            try {
-              localStorage.setItem("aga_company_logo", data.logoUrl);
-            } catch {}
-            setCurrentSrc(data.logoUrl);
-          }
-        })
-        .catch(() => {
-          // Keep current fallback
-        });
-    }
-  }, [src]);
 
   const ringStyle = showRing
     ? "ring-2 ring-blue-900/20 dark:ring-blue-400/30 shadow-xs"
@@ -123,28 +164,38 @@ export function CompanyLogo({
     variant === "circular"
       ? "rounded-full"
       : variant === "rounded"
-      ? "rounded-xl"
-      : "";
+        ? "rounded-xl"
+        : "";
 
   function handleError() {
-    if (!fallbackAttempted && currentSrc !== "/images/company/aga-logo.png") {
+    if (!fallbackAttempted && currentSrc !== DEFAULT_LOGO) {
       setFallbackAttempted(true);
-      setCurrentSrc("/images/company/aga-logo.png");
+      setCurrentSrc(DEFAULT_LOGO);
     } else {
       setHasError(true);
     }
   }
 
+  // Final fallback if both company and default images fail.
   if (hasError) {
     return (
       <div
         className={`bg-slate-900 text-amber-400 font-black flex flex-col items-center justify-center shadow-inner select-none print:bg-white print:text-slate-950 print:border print:border-black ${variantStyle} ${ringStyle} ${className}`}
-        style={{ width: pixelSize, height: pixelSize, fontSize: Math.max(9, pixelSize * 0.32) }}
+        style={{
+          width: pixelSize,
+          height: pixelSize,
+          fontSize: Math.max(9, pixelSize * 0.32),
+        }}
         title={alt}
       >
-        <span className="leading-tight font-black tracking-wider text-amber-400">AGA</span>
+        <span className="leading-tight font-black tracking-wider text-amber-400">
+          AGA
+        </span>
+
         {pixelSize >= 48 && (
-          <span className="text-[8px] uppercase tracking-tighter opacity-90 font-bold text-white">ERP</span>
+          <span className="text-[8px] uppercase tracking-tighter opacity-90 font-bold text-white">
+            ERP
+          </span>
         )}
       </div>
     );
