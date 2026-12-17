@@ -433,6 +433,20 @@ export default async function EmployeeFilePage({
               employeeId={emp.id}
               currentStatus={emp.status}
             />
+            {emp.status !== "ACTIVE" && (
+              <Link
+                href={`/hr/actions?action=REHIRE&employeeId=${emp.id}`}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition"
+              >
+                <span>Rehire Employee (መልሶ መቅጠር)</span>
+              </Link>
+            )}
+            <Link
+              href={`/hr/letters?employeeId=${emp.id}&template=${emp.status !== "ACTIVE" ? "REHIRE" : "EXPERIENCE"}`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white shadow-xs transition"
+            >
+              <span>Official Letter</span>
+            </Link>
             <EditEmployeeModal employee={modalData} />
             <DeleteEmployeeModal
               employeeId={emp.id}

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import Link from "next/link";
 import {
   Users,
   Search,
@@ -34,6 +35,9 @@ import {
   Layers,
   ChevronRight,
   ShieldAlert,
+  FileText,
+  Scale,
+  Ban,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
@@ -43,6 +47,9 @@ import {
   CancelEmployeeModal,
   PromoteEmployeeModal,
   RehireEmployeeModal,
+  SalaryAdjustmentModal,
+  ActingDelegationModal,
+  SuspensionReinstatementModal,
   PassportControlModal,
   ReimbursementRequestModal,
   AirlineTicketRequestModal,
@@ -63,6 +70,7 @@ interface Employee {
   basicSalary: number;
   location?: string | null;
   status: string;
+  projectId?: string | null;
 }
 
 interface Project {
@@ -121,6 +129,8 @@ interface ActionRecord {
   requestedBy?: string | null;
   approvedBy?: string | null;
   approvedAt?: string | Date | null;
+  officialLetterRef?: string | null;
+  previousServiceYears?: number | null;
 }
 
 interface PassportRecord {
@@ -216,6 +226,8 @@ export default function PersonnelActionsClientView({
   tickets,
   employees,
   projects,
+  initialAction,
+  initialEmployeeId,
 }: {
   actions: ActionRecord[];
   passports: PassportRecord[];
@@ -223,6 +235,8 @@ export default function PersonnelActionsClientView({
   tickets: AirlineTicketItem[];
   employees: Employee[];
   projects: Project[];
+  initialAction?: string;
+  initialEmployeeId?: string;
 }) {
   const [activeTab, setActiveTab] = useState<
     "activity" | "transfers" | "career" | "passports" | "reimbursements" | "ticketing"
@@ -238,7 +252,10 @@ export default function PersonnelActionsClientView({
   const [showCancellationReqModal, setShowCancellationReqModal] = useState(false);
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [showPromoteModal, setShowPromoteModal] = useState(false);
-  const [showRehireModal, setShowRehireModal] = useState(false);
+  const [showRehireModal, setShowRehireModal] = useState(initialAction === "REHIRE");
+  const [showSalaryAdjModal, setShowSalaryAdjModal] = useState(initialAction === "SALARY_ADJUSTMENT");
+  const [showDelegationModal, setShowDelegationModal] = useState(initialAction === "ACTING_DELEGATION");
+  const [showSuspensionModal, setShowSuspensionModal] = useState(initialAction === "SUSPENSION");
   const [showPassportModal, setShowPassportModal] = useState(false);
   const [showReimbursementModal, setShowReimbursementModal] = useState(false);
   const [showTicketReqModal, setShowTicketReqModal] = useState(false);
@@ -613,6 +630,48 @@ export default function PersonnelActionsClientView({
           </button>
 
           <button
+            onClick={() => setShowSalaryAdjModal(true)}
+            className="p-2.5 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/50 text-left transition flex flex-col justify-between group"
+          >
+            <div className="flex items-center justify-between mb-1.5">
+              <DollarSign className="w-4 h-4 text-emerald-600 group-hover:scale-110" />
+              <span className="text-[10px] font-bold text-slate-400">#14</span>
+            </div>
+            <div>
+              <div className="text-xs font-bold text-slate-900 group-hover:text-emerald-700">Salary / Per-Diem Adj</div>
+              <div className="text-[10px] text-slate-500 truncate">Gross, Tax &amp; 7% Pension</div>
+            </div>
+          </button>
+
+          <button
+            onClick={() => setShowDelegationModal(true)}
+            className="p-2.5 rounded-xl border border-slate-200 hover:border-violet-400 hover:bg-violet-50/50 text-left transition flex flex-col justify-between group"
+          >
+            <div className="flex items-center justify-between mb-1.5">
+              <Scale className="w-4 h-4 text-violet-600 group-hover:scale-110" />
+              <span className="text-[10px] font-bold text-slate-400">#15</span>
+            </div>
+            <div>
+              <div className="text-xs font-bold text-slate-900 group-hover:text-violet-700">Acting Delegation</div>
+              <div className="text-[10px] text-slate-500 truncate">Temporary authority (ውክልና)</div>
+            </div>
+          </button>
+
+          <button
+            onClick={() => setShowSuspensionModal(true)}
+            className="p-2.5 rounded-xl border border-slate-200 hover:border-rose-400 hover:bg-rose-50/50 text-left transition flex flex-col justify-between group"
+          >
+            <div className="flex items-center justify-between mb-1.5">
+              <Ban className="w-4 h-4 text-rose-600 group-hover:scale-110" />
+              <span className="text-[10px] font-bold text-slate-400">#16</span>
+            </div>
+            <div>
+              <div className="text-xs font-bold text-slate-900 group-hover:text-rose-700">Suspend / Reinstate</div>
+              <div className="text-[10px] text-slate-500 truncate">Art. 27.4 &amp; Return to Work</div>
+            </div>
+          </button>
+
+          <button
             onClick={() => {
               if (actions.length > 0) setSelectedActionToPrint(actions[0]);
             }}
@@ -627,6 +686,20 @@ export default function PersonnelActionsClientView({
               <div className="text-[10px] text-slate-500 truncate">Official Action Form</div>
             </div>
           </button>
+
+          <Link
+            href="/hr/letters"
+            className="p-2.5 rounded-xl border border-blue-200 bg-blue-50/40 hover:border-blue-400 hover:bg-blue-50 text-left transition flex flex-col justify-between group"
+          >
+            <div className="flex items-center justify-between mb-1.5">
+              <FileText className="w-4 h-4 text-blue-600 group-hover:scale-110" />
+              <span className="text-[10px] font-bold text-blue-600">LETTERS</span>
+            </div>
+            <div>
+              <div className="text-xs font-bold text-blue-900">HR Official Letters</div>
+              <div className="text-[10px] text-blue-700 truncate">18 TNT Bilingual Templates</div>
+            </div>
+          </Link>
         </div>
       </div>
 
@@ -723,7 +796,7 @@ export default function PersonnelActionsClientView({
                 onChange={(e) => setTypeFilter(e.target.value)}
                 className="text-xs border border-slate-300 rounded-xl px-3 py-2 bg-white focus:ring-2 focus:ring-blue-500"
               >
-                <option value="ALL">All 13 Action Types</option>
+                <option value="ALL">All 16 Action Types</option>
                 <option value="TRANSFER_EMPLOYEE">Transfer Employee</option>
                 <option value="BULK_TRANSFER">Bulk Transfer</option>
                 <option value="ABSCONDING_EMPLOYEE">Absconding (AWOL)</option>
@@ -731,6 +804,10 @@ export default function PersonnelActionsClientView({
                 <option value="CANCEL_EMPLOYEE">Cancel Employee / Exit</option>
                 <option value="PROMOTE_EMPLOYEE">Promote Employee</option>
                 <option value="REHIRE_EMPLOYEE">Rehire Employee</option>
+                <option value="SALARY_ADJUSTMENT">Salary &amp; Per-Diem Adjustment</option>
+                <option value="ACTING_DELEGATION">Acting Delegation (ውክልና)</option>
+                <option value="SUSPENSION">Disciplinary Suspension (Art. 27.4)</option>
+                <option value="REINSTATEMENT">Return to Work / Reinstatement</option>
                 <option value="CHANGE_REQUEST">Employee Change Request</option>
               </select>
             </div>
@@ -810,19 +887,134 @@ export default function PersonnelActionsClientView({
                           </span>
                         </td>
                         <td className="py-3 px-4 text-right">
-                          <button
-                            onClick={() => setSelectedActionToPrint(act)}
-                            className="px-2.5 py-1 text-xs font-bold text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition flex items-center gap-1 ml-auto"
-                          >
-                            <Printer className="w-3.5 h-3.5" />
-                            Print Form
-                          </button>
+                          <div className="flex items-center justify-end gap-1.5">
+                            <Link
+                              href={
+                                act.officialLetterRef
+                                  ? `/hr/letters/${act.officialLetterRef}`
+                                  : `/hr/letters?employeeId=${act.employeeId}&template=${
+                                      act.actionType === "REHIRE_EMPLOYEE"
+                                        ? "REHIRE"
+                                        : act.actionType === "PROMOTE_EMPLOYEE"
+                                        ? "PROMOTION"
+                                        : act.actionType === "SALARY_ADJUSTMENT"
+                                        ? "SALARY_ADJUSTMENT"
+                                        : act.actionType === "ACTING_DELEGATION"
+                                        ? "DELEGATION"
+                                        : act.actionType === "SUSPENSION"
+                                        ? "SUSPENSION"
+                                        : act.actionType === "REINSTATEMENT"
+                                        ? "REINSTATEMENT"
+                                        : act.actionType === "CANCEL_EMPLOYEE"
+                                        ? "TERMINATION"
+                                        : act.actionType === "TRANSFER_EMPLOYEE" || act.actionType === "BULK_TRANSFER"
+                                        ? "TRANSFER"
+                                        : "EXPERIENCE"
+                                    }`
+                              }
+                              className="px-2 py-1 text-xs font-bold text-indigo-700 hover:bg-indigo-50 rounded-lg transition inline-flex items-center gap-1"
+                            >
+                              <FileText className="w-3.5 h-3.5" />
+                              {act.officialLetterRef ? "Open Letter" : "Draft Letter"}
+                            </Link>
+                            <button
+                              onClick={() => setSelectedActionToPrint(act)}
+                              className="px-2.5 py-1 text-xs font-bold text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition inline-flex items-center gap-1"
+                            >
+                              <Printer className="w-3.5 h-3.5" />
+                              Print Form
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))
                   )}
                 </tbody>
               </table>
+            </div>
+          </div>
+
+          {/* TNT Re-hiring & Status Reactivations + Salary/Delegation Summary */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                <h4 className="font-bold text-sm text-indigo-900 flex items-center gap-2">
+                  <RotateCcw className="w-4 h-4 text-indigo-600" />
+                  Re-hirings &amp; Duty Reinstatements (በድጋሜ ቅጥር)
+                </h4>
+                <button
+                  onClick={() => setShowRehireModal(true)}
+                  className="text-xs text-indigo-600 hover:underline font-bold"
+                >
+                  + Rehire Former Staff
+                </button>
+              </div>
+              <div className="space-y-2.5">
+                {actions.filter((a) => a.actionType === "REHIRE_EMPLOYEE" || a.actionType === "REINSTATEMENT").length === 0 ? (
+                  <p className="text-xs text-slate-400 py-4 text-center">No re-hiring or reinstatement actions logged yet.</p>
+                ) : (
+                  actions
+                    .filter((a) => a.actionType === "REHIRE_EMPLOYEE" || a.actionType === "REINSTATEMENT")
+                    .slice(0, 8)
+                    .map((r) => (
+                      <div key={r.id} className="p-3 bg-indigo-50/50 border border-indigo-100 rounded-xl text-xs space-y-1">
+                        <div className="flex justify-between font-bold text-slate-900">
+                          <span>{r.employee.firstName} {r.employee.lastName} ({r.employee.employeeCode})</span>
+                          <span className="font-mono text-indigo-700">{r.actionNumber}</span>
+                        </div>
+                        <div className="text-slate-600">
+                          Role: <strong>{r.rehireDesignation || r.employee.position}</strong>
+                          {r.toProjectName ? ` • Site: ${r.toProjectName}` : ""}
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] text-slate-500">
+                          <span>{r.rehireSalary ? `ETB ${Number(r.rehireSalary).toLocaleString()}` : r.actionType}</span>
+                          {r.officialLetterRef && (
+                            <Link href={`/hr/letters/${r.officialLetterRef}`} className="text-indigo-700 font-bold hover:underline">
+                              View Rehire Letter &rarr;
+                            </Link>
+                          )}
+                        </div>
+                      </div>
+                    ))
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                <h4 className="font-bold text-sm text-violet-900 flex items-center gap-2">
+                  <Scale className="w-4 h-4 text-violet-600" />
+                  Salary Adjustments, Delegations &amp; Suspensions
+                </h4>
+                <div className="flex gap-3 text-xs font-bold">
+                  <button onClick={() => setShowSalaryAdjModal(true)} className="text-emerald-600 hover:underline">+ Salary Adj</button>
+                  <button onClick={() => setShowDelegationModal(true)} className="text-violet-600 hover:underline">+ Delegate</button>
+                  <button onClick={() => setShowSuspensionModal(true)} className="text-rose-600 hover:underline">+ Suspend</button>
+                </div>
+              </div>
+              <div className="space-y-2.5">
+                {actions.filter((a) => ["SALARY_ADJUSTMENT", "ACTING_DELEGATION", "SUSPENSION"].includes(a.actionType)).length === 0 ? (
+                  <p className="text-xs text-slate-400 py-4 text-center">No salary adjustments, acting delegations, or suspensions logged yet.</p>
+                ) : (
+                  actions
+                    .filter((a) => ["SALARY_ADJUSTMENT", "ACTING_DELEGATION", "SUSPENSION"].includes(a.actionType))
+                    .slice(0, 8)
+                    .map((x) => (
+                      <div key={x.id} className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs space-y-1">
+                        <div className="flex justify-between font-bold text-slate-900">
+                          <span>{x.employee.firstName} {x.employee.lastName}</span>
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-200 text-slate-800">{x.actionType.replace(/_/g, " ")}</span>
+                        </div>
+                        <div className="text-slate-600">{x.title}</div>
+                        {x.officialLetterRef && (
+                          <Link href={`/hr/letters/${x.officialLetterRef}`} className="text-indigo-700 font-bold hover:underline inline-block">
+                            View Notice Letter &rarr;
+                          </Link>
+                        )}
+                      </div>
+                    ))
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -1033,6 +1225,90 @@ export default function PersonnelActionsClientView({
                       )}
                     </div>
                   ))}
+              </div>
+            </div>
+          </div>
+
+          {/* TNT Re-hiring & Status Reactivations + Salary/Delegation Summary */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                <h4 className="font-bold text-sm text-indigo-900 flex items-center gap-2">
+                  <RotateCcw className="w-4 h-4 text-indigo-600" />
+                  Re-hirings &amp; Duty Reinstatements (በድጋሜ ቅጥር)
+                </h4>
+                <button
+                  onClick={() => setShowRehireModal(true)}
+                  className="text-xs text-indigo-600 hover:underline font-bold"
+                >
+                  + Rehire Former Staff
+                </button>
+              </div>
+              <div className="space-y-2.5">
+                {actions.filter((a) => a.actionType === "REHIRE_EMPLOYEE" || a.actionType === "REINSTATEMENT").length === 0 ? (
+                  <p className="text-xs text-slate-400 py-4 text-center">No re-hiring or reinstatement actions logged yet.</p>
+                ) : (
+                  actions
+                    .filter((a) => a.actionType === "REHIRE_EMPLOYEE" || a.actionType === "REINSTATEMENT")
+                    .slice(0, 8)
+                    .map((r) => (
+                      <div key={r.id} className="p-3 bg-indigo-50/50 border border-indigo-100 rounded-xl text-xs space-y-1">
+                        <div className="flex justify-between font-bold text-slate-900">
+                          <span>{r.employee.firstName} {r.employee.lastName} ({r.employee.employeeCode})</span>
+                          <span className="font-mono text-indigo-700">{r.actionNumber}</span>
+                        </div>
+                        <div className="text-slate-600">
+                          Role: <strong>{r.rehireDesignation || r.employee.position}</strong>
+                          {r.toProjectName ? ` • Site: ${r.toProjectName}` : ""}
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] text-slate-500">
+                          <span>{r.rehireSalary ? `ETB ${Number(r.rehireSalary).toLocaleString()}` : r.actionType}</span>
+                          {r.officialLetterRef && (
+                            <Link href={`/hr/letters/${r.officialLetterRef}`} className="text-indigo-700 font-bold hover:underline">
+                              View Rehire Letter &rarr;
+                            </Link>
+                          )}
+                        </div>
+                      </div>
+                    ))
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                <h4 className="font-bold text-sm text-violet-900 flex items-center gap-2">
+                  <Scale className="w-4 h-4 text-violet-600" />
+                  Salary Adjustments, Delegations &amp; Suspensions
+                </h4>
+                <div className="flex gap-3 text-xs font-bold">
+                  <button onClick={() => setShowSalaryAdjModal(true)} className="text-emerald-600 hover:underline">+ Salary Adj</button>
+                  <button onClick={() => setShowDelegationModal(true)} className="text-violet-600 hover:underline">+ Delegate</button>
+                  <button onClick={() => setShowSuspensionModal(true)} className="text-rose-600 hover:underline">+ Suspend</button>
+                </div>
+              </div>
+              <div className="space-y-2.5">
+                {actions.filter((a) => ["SALARY_ADJUSTMENT", "ACTING_DELEGATION", "SUSPENSION"].includes(a.actionType)).length === 0 ? (
+                  <p className="text-xs text-slate-400 py-4 text-center">No salary adjustments, acting delegations, or suspensions logged yet.</p>
+                ) : (
+                  actions
+                    .filter((a) => ["SALARY_ADJUSTMENT", "ACTING_DELEGATION", "SUSPENSION"].includes(a.actionType))
+                    .slice(0, 8)
+                    .map((x) => (
+                      <div key={x.id} className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs space-y-1">
+                        <div className="flex justify-between font-bold text-slate-900">
+                          <span>{x.employee.firstName} {x.employee.lastName}</span>
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-200 text-slate-800">{x.actionType.replace(/_/g, " ")}</span>
+                        </div>
+                        <div className="text-slate-600">{x.title}</div>
+                        {x.officialLetterRef && (
+                          <Link href={`/hr/letters/${x.officialLetterRef}`} className="text-indigo-700 font-bold hover:underline inline-block">
+                            View Notice Letter &rarr;
+                          </Link>
+                        )}
+                      </div>
+                    ))
+                )}
               </div>
             </div>
           </div>
@@ -1322,6 +1598,24 @@ export default function PersonnelActionsClientView({
       <RehireEmployeeModal
         isOpen={showRehireModal}
         onClose={() => setShowRehireModal(false)}
+        employees={employees}
+        projects={projects}
+        preselectedEmployeeId={initialAction === "REHIRE" ? initialEmployeeId : undefined}
+      />
+      <SalaryAdjustmentModal
+        isOpen={showSalaryAdjModal}
+        onClose={() => setShowSalaryAdjModal(false)}
+        employees={employees}
+      />
+      <ActingDelegationModal
+        isOpen={showDelegationModal}
+        onClose={() => setShowDelegationModal(false)}
+        employees={employees}
+        projects={projects}
+      />
+      <SuspensionReinstatementModal
+        isOpen={showSuspensionModal}
+        onClose={() => setShowSuspensionModal(false)}
         employees={employees}
       />
       <PassportControlModal

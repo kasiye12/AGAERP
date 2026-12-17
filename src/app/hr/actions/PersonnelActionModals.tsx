@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   X,
   CheckCircle2,
@@ -26,10 +28,14 @@ import {
   Luggage,
   Clock,
   Sparkles,
+  FileText,
+  Scale,
+  Ban,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { useCompanySettings } from "@/components/common/useCompanySettings";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import { calculateUnifiedEthiopianPayroll } from "@/lib/ethiopianPayrollTax";
 import {
   createEmployeeTransfer,
   createBulkTransfer,
@@ -38,6 +44,9 @@ import {
   finalizeCancelEmployee,
   promoteEmployee,
   rehireEmployee,
+  adjustEmployeeSalary,
+  createActingDelegation,
+  suspendOrReinstateEmployee,
   registerPassportRecord,
   updatePassportCustody,
   createReimbursementRequest,
@@ -57,6 +66,7 @@ interface EmployeeOption {
   basicSalary: number;
   location?: string | null;
   status: string;
+  projectId?: string | null;
 }
 
 interface ProjectOption {
@@ -934,20 +944,61 @@ export function RehireEmployeeModal({
   isOpen,
   onClose,
   employees,
+  projects = [],
+  preselectedEmployeeId,
 }: {
   isOpen: boolean;
   onClose: () => void;
   employees: EmployeeOption[];
+  projects?: ProjectOption[];
+  preselectedEmployeeId?: string;
 }) {
-  const [employeeId, setEmployeeId] = useState("");
+  const router = useRouter();
+  const [employeeId, setEmployeeId] = useState(preselectedEmployeeId || "");
   const [rehireDesignation, setRehireDesignation] = useState("");
-  const [rehireSalary, setRehireSalary] = useState("30000");
+  const [department, setDepartment] = useState("");
+  const [projectId, setProjectId] = useState("");
+  const [rehireSalary, setRehireSalary] = useState("19000");
+  const [transportAllowance, setTransportAllowance] = useState("1376");
+  const [perDiemDailyRate, setPerDiemDailyRate] = useState("0");
+  const [perDiemDays, setPerDiemDays] = useState("0");
   const [contractType, setContractType] = useState("PERMANENT");
   const [effectiveDate, setEffectiveDate] = useState(new Date().toISOString().split("T")[0]);
+  const [previousTerminationDate, setPreviousTerminationDate] = useState("");
+  const [previousServiceYears, setPreviousServiceYears] = useState("");
   const [reason, setReason] = useState("");
+  const [issueOfficialLetter, setIssueOfficialLetter] = useState(true);
+  const [createdResult, setCreatedResult] = useState<{ actionNumber: string; letterId?: string | null } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  useEffect(() => {
+    if (isOpen && preselectedEmployeeId) {
+      const emp = employees.find((x) => x.id === preselectedEmployeeId);
+      if (emp) {
+        setEmployeeId(emp.id);
+        setRehireDesignation(emp.position);
+        setDepartment(emp.department);
+        setRehireSalary(emp.basicSalary.toString());
+        setProjectId(emp.projectId || "");
+      }
+    }
+    if (!isOpen) {
+      setCreatedResult(null);
+    }
+  }, [isOpen, preselectedEmployeeId, employees]);
+
   if (!isOpen) return null;
+
+  const formerEmployees = employees.filter((e) => e.status !== "ACTIVE");
+  const activeEmployees = employees.filter((e) => e.status === "ACTIVE");
+
+  const payrollPreview = calculateUnifiedEthiopianPayroll({
+    basicSalary: Number(rehireSalary) || 0,
+    allowances: Number(transportAllowance) || 0,
+    perDiemAllowance: (Number(perDiemDailyRate) || 0) * (Number(perDiemDays) || 0),
+    perDiemDays: Number(perDiemDays) || 1,
+    perDiemControlMode: "ETHIOPIAN_FULL_EXEMPT",
+  });
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -957,13 +1008,29 @@ export function RehireEmployeeModal({
       const res = await rehireEmployee({
         employeeId,
         rehireDesignation,
+        department: department || undefined,
+        projectId: projectId || undefined,
         rehireSalary: Number(rehireSalary) || 0,
+        transportAllowance: Number(transportAllowance) || 0,
+        perDiemDailyRate: Number(perDiemDailyRate) || 0,
+        perDiemDays: Number(perDiemDays) || 0,
         contractType,
         effectiveDate,
+        previousTerminationDate: previousTerminationDate || undefined,
+        previousServiceYears: previousServiceYears ? Number(previousServiceYears) : undefined,
         reason,
+        issueOfficialLetter,
       });
-      if (res.success) onClose();
-      else alert(res.error);
+      if (res.success) {
+        router.refresh();
+        if (res.letterId) {
+          setCreatedResult({ actionNumber: res.actionNumber!, letterId: res.letterId });
+        } else {
+          onClose();
+        }
+      } else {
+        alert(res.error);
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -971,15 +1038,15 @@ export function RehireEmployeeModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden my-6">
         <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-indigo-600/30 text-indigo-400 rounded-lg">
               <RotateCcw className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-bold text-lg">Rehire Employee (የቀድሞ ሰራተኛን መልሶ መቅጠር)</h3>
-              <p className="text-xs text-slate-400">Reactivate Former Personnel & Retain Historical Tenure</p>
+              <h3 className="font-bold text-lg">Rehire Employee (በድጋሜ የሥራ ቅጥር / መልሶ መቅጠር)</h3>
+              <p className="text-xs text-slate-400">Reactivate Former Personnel, Assign Project & Generate Official TNT Rehire Letter</p>
             </div>
           </div>
           <button onClick={onClose} className="text-slate-400 hover:text-white transition">
@@ -987,107 +1054,268 @@ export function RehireEmployeeModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Select Former / Inactive Employee *</label>
-            <select
-              required
-              value={employeeId}
-              onChange={(e) => {
-                setEmployeeId(e.target.value);
-                const emp = employees.find((x) => x.id === e.target.value);
-                if (emp) {
-                  setRehireDesignation(emp.position);
-                  setRehireSalary(emp.basicSalary.toString());
-                }
-              }}
-              className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-indigo-500"
-            >
-              <option value="">-- Choose Former Employee --</option>
-              {employees.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.employeeCode} - {e.firstName} {e.lastName} (Status: {e.status} | Former: {e.position})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Rehire Position *</label>
-              <input
-                type="text"
-                required
-                value={rehireDesignation}
-                onChange={(e) => setRehireDesignation(e.target.value)}
-                className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500"
-              />
+        {createdResult ? (
+          <div className="p-6 space-y-4">
+            <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 space-y-1">
+              <div className="flex items-center gap-2 font-bold text-sm">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                Employee Reactivated &amp; Rehire Action Recorded ({createdResult.actionNumber})
+              </div>
+              <p className="text-xs text-emerald-800">
+                Employee status has been restored to ACTIVE and the official Amharic Re-hiring Letter (በድጋሜ የሥራ ቅጥር ደብዳቤ) has been issued.
+              </p>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Basic Salary (ETB) *</label>
-              <input
-                type="number"
-                required
-                value={rehireSalary}
-                onChange={(e) => setRehireSalary(e.target.value)}
-                className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 font-mono"
-              />
+            <div className="flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
+              >
+                Close
+              </button>
+              {createdResult.letterId && (
+                <Link
+                  href={`/hr/letters/${createdResult.letterId}`}
+                  className="px-4 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg flex items-center gap-1.5"
+                >
+                  <FileText className="w-4 h-4" />
+                  View / Print Re-hiring Letter
+                </Link>
+              )}
             </div>
           </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        ) : (
+          <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Contract Type</label>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                Select Former / Inactive Employee * ({formerEmployees.length} former staff available)
+              </label>
               <select
-                value={contractType}
-                onChange={(e) => setContractType(e.target.value)}
+                required
+                value={employeeId}
+                onChange={(e) => {
+                  setEmployeeId(e.target.value);
+                  const emp = employees.find((x) => x.id === e.target.value);
+                  if (emp) {
+                    setRehireDesignation(emp.position);
+                    setDepartment(emp.department);
+                    setRehireSalary(emp.basicSalary.toString());
+                    setProjectId(emp.projectId || "");
+                  }
+                }}
                 className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-indigo-500"
               >
-                <option value="PERMANENT">Permanent Employment</option>
-                <option value="CONTRACTUAL">Contractual (Project-Based)</option>
+                <option value="">-- Choose Employee to Rehire --</option>
+                {formerEmployees.length > 0 && (
+                  <optgroup label="Former / Terminated / Suspended Staff (Recommended)">
+                    {formerEmployees.map((e) => (
+                      <option key={e.id} value={e.id}>
+                        {e.employeeCode} - {e.firstName} {e.lastName} ({e.status} | Former: {e.position})
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                <optgroup label="Active Staff (Contract Re-engagement)">
+                  {activeEmployees.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.employeeCode} - {e.firstName} {e.lastName} (ACTIVE | {e.position})
+                    </option>
+                  ))}
+                </optgroup>
               </select>
             </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Rehire Position *</label>
+                <input
+                  type="text"
+                  required
+                  value={rehireDesignation}
+                  onChange={(e) => setRehireDesignation(e.target.value)}
+                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Department</label>
+                <input
+                  type="text"
+                  value={department}
+                  onChange={(e) => setDepartment(e.target.value)}
+                  placeholder="e.g. Construction Operations"
+                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Assigned Project</label>
+                <select
+                  value={projectId}
+                  onChange={(e) => setProjectId(e.target.value)}
+                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-indigo-500"
+                >
+                  <option value="">Head Office / Keep Existing</option>
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.code} - {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Gross Salary (ETB) *</label>
+                <input
+                  type="number"
+                  required
+                  min="0"
+                  step="0.01"
+                  value={rehireSalary}
+                  onChange={(e) => setRehireSalary(e.target.value)}
+                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Transport (ETB)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={transportAllowance}
+                  onChange={(e) => setTransportAllowance(e.target.value)}
+                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Per Diem / Day</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={perDiemDailyRate}
+                  onChange={(e) => setPerDiemDailyRate(e.target.value)}
+                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Per Diem Days</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="31"
+                  value={perDiemDays}
+                  onChange={(e) => setPerDiemDays(e.target.value)}
+                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 font-mono"
+                />
+              </div>
+            </div>
+
+            {/* Live Ethiopian Statutory Tax & Net Pay Summary */}
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+              <div>
+                <span className="text-slate-500 block">Total Gross (ድምር)</span>
+                <span className="font-mono font-bold text-slate-900">ETB {payrollPreview.grossEarnings.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+              </div>
+              <div>
+                <span className="text-slate-500 block">Income Tax (ግብር)</span>
+                <span className="font-mono font-bold text-rose-700">-{payrollPreview.incomeTax.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+              </div>
+              <div>
+                <span className="text-slate-500 block">7% Pension (ጡረታ)</span>
+                <span className="font-mono font-bold text-rose-700">-{payrollPreview.employeePension7.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+              </div>
+              <div>
+                <span className="text-slate-500 block">Net Pay (የተጣራ)</span>
+                <span className="font-mono font-black text-emerald-700">ETB {payrollPreview.netPay.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Contract Type</label>
+                <select
+                  value={contractType}
+                  onChange={(e) => setContractType(e.target.value)}
+                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-indigo-500"
+                >
+                  <option value="PERMANENT">Permanent (ቋሚ)</option>
+                  <option value="CONTRACTUAL">Project Contractual (ኮንትራት)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Re-start Date *</label>
+                <input
+                  type="date"
+                  required
+                  value={effectiveDate}
+                  onChange={(e) => setEffectiveDate(e.target.value)}
+                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Prev. Exit Date</label>
+                <input
+                  type="date"
+                  value={previousTerminationDate}
+                  onChange={(e) => setPreviousTerminationDate(e.target.value)}
+                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Prior Yrs</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  placeholder="e.g. 2.5"
+                  value={previousServiceYears}
+                  onChange={(e) => setPreviousServiceYears(e.target.value)}
+                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 font-mono"
+                />
+              </div>
+            </div>
+
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Effective Re-start Date *</label>
-              <input
-                type="date"
-                required
-                value={effectiveDate}
-                onChange={(e) => setEffectiveDate(e.target.value)}
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Rehire Justification / Remarks</label>
+              <textarea
+                rows={2}
+                placeholder="e.g. Proven track record on Modjo-Hawassa / Project; re-engaged for vacant Senior Mechanic III role..."
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
                 className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500"
               />
             </div>
-          </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Rehire Justification / Remarks</label>
-            <textarea
-              rows={2}
-              placeholder="e.g. Proven track record on Modjo-Hawassa project; re-engaged for new corridor expansion..."
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500"
-            />
-          </div>
+            <label className="flex items-center gap-2 text-xs font-semibold text-indigo-900 bg-indigo-50 border border-indigo-200 rounded-lg px-3 py-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={issueOfficialLetter}
+                onChange={(e) => setIssueOfficialLetter(e.target.checked)}
+                className="rounded text-indigo-600"
+              />
+              Auto-generate Official TNT Re-hiring Letter (በድጋሜ የሥራ ቅጥር ደብዳቤ) in /hr/letters
+            </label>
 
-          <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="px-5 py-2 text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 rounded-lg shadow-sm flex items-center gap-2"
-            >
-              <UserCheck className="w-4 h-4" />
-              {isSubmitting ? "Reactivating..." : "Reactivate Employee"}
-            </button>
-          </div>
-        </form>
+            <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="px-5 py-2 text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 rounded-lg shadow-sm flex items-center gap-2"
+              >
+                <UserCheck className="w-4 h-4" />
+                {isSubmitting ? "Reactivating..." : "Reactivate & Rehire Employee"}
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );
@@ -2356,6 +2584,26 @@ export function OfficialPersonnelSlipModal({
                   <span className="font-bold text-emerald-700">ETB {Number(action.newSalary).toLocaleString()}</span>
                 </div>
               )}
+              {action.rehireDesignation && (
+                <div className="flex justify-between border-t border-slate-200 pt-2 text-xs">
+                  <span className="font-bold text-slate-700">Rehire Role &amp; Contract:</span>
+                  <span className="font-bold text-indigo-800">
+                    {action.rehireDesignation} ({action.contractType || "PERMANENT"})
+                    {action.rehireSalary ? ` — ETB ${Number(action.rehireSalary).toLocaleString()}` : ""}
+                  </span>
+                </div>
+              )}
+              {action.officialLetterRef && (
+                <div className="flex justify-between items-center border-t border-slate-200 pt-2 print:hidden">
+                  <span className="font-bold text-slate-700">Linked Official TNT Letter:</span>
+                  <Link
+                    href={`/hr/letters/${action.officialLetterRef}`}
+                    className="px-3 py-1 rounded bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700"
+                  >
+                    Open Official Letter
+                  </Link>
+                </div>
+              )}
               {action.netSettlement && (
                 <div className="flex justify-between border-t border-slate-200 pt-2 font-mono">
                   <span className="font-bold text-slate-700">Final Settlement Total:</span>
@@ -2415,6 +2663,544 @@ export function OfficialPersonnelSlipModal({
             </div>
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 14. SALARY & PER-DIEM ADJUSTMENT MODAL
+// ==========================================
+export function SalaryAdjustmentModal({
+  isOpen,
+  onClose,
+  employees,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  employees: EmployeeOption[];
+}) {
+  const router = useRouter();
+  const [employeeId, setEmployeeId] = useState("");
+  const [newBasicSalary, setNewBasicSalary] = useState("");
+  const [transportAllowance, setTransportAllowance] = useState("1617");
+  const [perDiemDailyRate, setPerDiemDailyRate] = useState("0");
+  const [perDiemDays, setPerDiemDays] = useState("0");
+  const [effectiveDate, setEffectiveDate] = useState(new Date().toISOString().split("T")[0]);
+  const [reason, setReason] = useState("");
+  const [issueOfficialLetter, setIssueOfficialLetter] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  if (!isOpen) return null;
+
+  const selectedEmp = employees.find((e) => e.id === employeeId);
+  const calc = calculateUnifiedEthiopianPayroll({
+    basicSalary: Number(newBasicSalary) || 0,
+    allowances: Number(transportAllowance) || 0,
+    perDiemAllowance: (Number(perDiemDailyRate) || 0) * (Number(perDiemDays) || 0),
+    perDiemDays: Number(perDiemDays) || 1,
+    perDiemControlMode: "ETHIOPIAN_FULL_EXEMPT",
+  });
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!employeeId || !newBasicSalary) return;
+    setIsSubmitting(true);
+    try {
+      const res = await adjustEmployeeSalary({
+        employeeId,
+        newBasicSalary: Number(newBasicSalary),
+        transportAllowance: Number(transportAllowance) || 0,
+        perDiemDailyRate: Number(perDiemDailyRate) || 0,
+        perDiemDays: Number(perDiemDays) || 0,
+        effectiveDate,
+        reason,
+        issueOfficialLetter,
+      });
+      if (res.success) {
+        router.refresh();
+        onClose();
+      } else {
+        alert(res.error);
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden">
+        <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-emerald-600/30 text-emerald-400 rounded-lg">
+              <DollarSign className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="font-bold text-lg">Salary &amp; Per-Diem Adjustment (የደመወዝ ማስተካከያ)</h3>
+              <p className="text-xs text-slate-400">Management Increment, Transport, Per Diem &amp; 7% POEPA Breakdown</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="text-slate-400 hover:text-white transition">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Select Active Employee *</label>
+            <select
+              required
+              value={employeeId}
+              onChange={(e) => {
+                setEmployeeId(e.target.value);
+                const emp = employees.find((x) => x.id === e.target.value);
+                if (emp) setNewBasicSalary(Math.round(emp.basicSalary * 1.15).toString());
+              }}
+              className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white"
+            >
+              <option value="">-- Choose Employee --</option>
+              {employees.filter((e) => e.status === "ACTIVE").map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.employeeCode} - {e.firstName} {e.lastName} (Current: ETB {e.basicSalary.toLocaleString()})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {selectedEmp && (
+            <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs flex justify-between">
+              <span className="text-slate-600">Current Basic Salary ({selectedEmp.position}):</span>
+              <span className="font-mono font-bold text-slate-900">ETB {selectedEmp.basicSalary.toLocaleString()}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="col-span-2">
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">New Gross Basic (ETB) *</label>
+              <input
+                type="number"
+                required
+                min="1"
+                step="0.01"
+                value={newBasicSalary}
+                onChange={(e) => setNewBasicSalary(e.target.value)}
+                className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 font-mono"
+              />
+            </div>
+            <div className="col-span-2">
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Transport Allowance</label>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={transportAllowance}
+                onChange={(e) => setTransportAllowance(e.target.value)}
+                className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 font-mono"
+              />
+            </div>
+            <div className="col-span-2">
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Per Diem Rate / Day</label>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={perDiemDailyRate}
+                onChange={(e) => setPerDiemDailyRate(e.target.value)}
+                className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 font-mono"
+              />
+            </div>
+            <div className="col-span-2">
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Per Diem Days</label>
+              <input
+                type="number"
+                min="0"
+                max="31"
+                value={perDiemDays}
+                onChange={(e) => setPerDiemDays(e.target.value)}
+                className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 font-mono"
+              />
+            </div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <div><span className="text-slate-500 block">Gross</span><span className="font-mono font-bold">{calc.grossEarnings.toFixed(2)}</span></div>
+            <div><span className="text-slate-500 block">Tax</span><span className="font-mono font-bold text-rose-700">-{calc.incomeTax.toFixed(2)}</span></div>
+            <div><span className="text-slate-500 block">7% Pension</span><span className="font-mono font-bold text-rose-700">-{calc.employeePension7.toFixed(2)}</span></div>
+            <div><span className="text-slate-500 block">Net Salary</span><span className="font-mono font-black text-emerald-700">ETB {calc.netPay.toFixed(2)}</span></div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Effective Date *</label>
+              <input
+                type="date"
+                required
+                value={effectiveDate}
+                onChange={(e) => setEffectiveDate(e.target.value)}
+                className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Management Reason</label>
+              <input
+                type="text"
+                placeholder="Performance review / annual increment"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2"
+              />
+            </div>
+          </div>
+
+          <label className="flex items-center gap-2 text-xs font-semibold text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={issueOfficialLetter}
+              onChange={(e) => setIssueOfficialLetter(e.target.checked)}
+              className="rounded text-emerald-600"
+            />
+            Auto-generate Official TNT Salary Adjustment Letter (የደመወዝ ማስተካከያ ደብዳቤ)
+          </label>
+
+          <div className="pt-3 border-t border-slate-200 flex justify-end gap-3">
+            <button type="button" onClick={onClose} className="px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded-lg">Cancel</button>
+            <button type="submit" disabled={isSubmitting} className="px-5 py-2 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 rounded-lg">
+              {isSubmitting ? "Applying..." : "Approve Salary Adjustment"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 15. ACTING / TEMPORARY DELEGATION MODAL
+// ==========================================
+export function ActingDelegationModal({
+  isOpen,
+  onClose,
+  employees,
+  projects = [],
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  employees: EmployeeOption[];
+  projects?: ProjectOption[];
+}) {
+  const router = useRouter();
+  const [employeeId, setEmployeeId] = useState("");
+  const [actingRole, setActingRole] = useState("");
+  const [targetProjectName, setTargetProjectName] = useState("");
+  const [responsibilityAllowance, setResponsibilityAllowance] = useState("0");
+  const [effectiveDate, setEffectiveDate] = useState(new Date().toISOString().split("T")[0]);
+  const [reason, setReason] = useState("");
+  const [issueOfficialLetter, setIssueOfficialLetter] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  if (!isOpen) return null;
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!employeeId || !actingRole) return;
+    setIsSubmitting(true);
+    try {
+      const res = await createActingDelegation({
+        employeeId,
+        actingRole,
+        targetProjectName: targetProjectName || undefined,
+        responsibilityAllowance: Number(responsibilityAllowance) || 0,
+        effectiveDate,
+        reason,
+        issueOfficialLetter,
+      });
+      if (res.success) {
+        router.refresh();
+        onClose();
+      } else {
+        alert(res.error);
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden">
+        <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-violet-600/30 text-violet-400 rounded-lg">
+              <Scale className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="font-bold text-lg">Acting &amp; Temporary Delegation (ጊዜያዊ የሥራ ውክልና)</h3>
+              <p className="text-xs text-slate-400">Assign Acting Authority &amp; Administrative Signatory Coverage</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="text-slate-400 hover:text-white transition">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Delegate To Employee *</label>
+            <select
+              required
+              value={employeeId}
+              onChange={(e) => setEmployeeId(e.target.value)}
+              className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white"
+            >
+              <option value="">-- Choose Active Employee --</option>
+              {employees.filter((e) => e.status === "ACTIVE").map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.employeeCode} - {e.firstName} {e.lastName} ({e.position})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Acting Role / Covered Post *</label>
+              <input
+                type="text"
+                required
+                placeholder="e.g. Project Administration Head"
+                value={actingRole}
+                onChange={(e) => setActingRole(e.target.value)}
+                className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Covered Project Site</label>
+              <select
+                value={targetProjectName}
+                onChange={(e) => setTargetProjectName(e.target.value)}
+                className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white"
+              >
+                <option value="">Current Assigned Site</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.name}>
+                    {p.code} - {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Responsibility Allowance (ETB)</label>
+              <input
+                type="number"
+                min="0"
+                value={responsibilityAllowance}
+                onChange={(e) => setResponsibilityAllowance(e.target.value)}
+                className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Effective Date *</label>
+              <input
+                type="date"
+                required
+                value={effectiveDate}
+                onChange={(e) => setEffectiveDate(e.target.value)}
+                className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Delegation Scope / Remarks</label>
+            <textarea
+              rows={2}
+              placeholder="e.g. Authorized to co-sign site vouchers, SIVs, and payroll sheets pending permanent replacement."
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2"
+            />
+          </div>
+
+          <label className="flex items-center gap-2 text-xs font-semibold text-violet-900 bg-violet-50 border border-violet-200 rounded-lg px-3 py-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={issueOfficialLetter}
+              onChange={(e) => setIssueOfficialLetter(e.target.checked)}
+              className="rounded text-violet-600"
+            />
+            Auto-generate Official TNT Delegation Letter (ጊዜያዊ የሥራ ውክልና ደብዳቤ)
+          </label>
+
+          <div className="pt-3 border-t border-slate-200 flex justify-end gap-3">
+            <button type="button" onClick={onClose} className="px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded-lg">Cancel</button>
+            <button type="submit" disabled={isSubmitting} className="px-5 py-2 text-sm font-bold text-white bg-violet-600 hover:bg-violet-700 disabled:opacity-50 rounded-lg">
+              {isSubmitting ? "Assigning..." : "Authorize Acting Delegation"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 16. SUSPENSION & REINSTATEMENT MODAL
+// ==========================================
+export function SuspensionReinstatementModal({
+  isOpen,
+  onClose,
+  employees,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  employees: EmployeeOption[];
+}) {
+  const router = useRouter();
+  const [mode, setMode] = useState<"SUSPENSION" | "REINSTATEMENT">("SUSPENSION");
+  const [employeeId, setEmployeeId] = useState("");
+  const [effectiveDate, setEffectiveDate] = useState(new Date().toISOString().split("T")[0]);
+  const [reason, setReason] = useState("");
+  const [issueOfficialLetter, setIssueOfficialLetter] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  if (!isOpen) return null;
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!employeeId || !reason) return;
+    setIsSubmitting(true);
+    try {
+      const res = await suspendOrReinstateEmployee({
+        employeeId,
+        mode,
+        effectiveDate,
+        reason,
+        issueOfficialLetter,
+      });
+      if (res.success) {
+        router.refresh();
+        onClose();
+      } else {
+        alert(res.error);
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden">
+        <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-rose-600/30 text-rose-400 rounded-lg">
+              <Ban className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="font-bold text-lg">Suspension &amp; Reinstatement (እገዳ እና ወደ ስራ መመለስ)</h3>
+              <p className="text-xs text-slate-400">Proc. 1156/2011 Art. 27.4 Investigative Suspension or Return to Duty</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="text-slate-400 hover:text-white transition">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
+            <button
+              type="button"
+              onClick={() => setMode("SUSPENSION")}
+              className={`py-2 text-xs font-bold rounded-lg transition ${
+                mode === "SUSPENSION" ? "bg-rose-600 text-white shadow" : "text-slate-600"
+              }`}
+            >
+              Suspend (ከስራና ደመወዝ ማገድ)
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("REINSTATEMENT")}
+              className={`py-2 text-xs font-bold rounded-lg transition ${
+                mode === "REINSTATEMENT" ? "bg-emerald-600 text-white shadow" : "text-slate-600"
+              }`}
+            >
+              Reinstate (ወደ ስራ መመለስ)
+            </button>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Select Employee *</label>
+            <select
+              required
+              value={employeeId}
+              onChange={(e) => setEmployeeId(e.target.value)}
+              className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white"
+            >
+              <option value="">-- Choose Employee --</option>
+              {employees
+                .filter((e) => (mode === "REINSTATEMENT" ? e.status !== "ACTIVE" : e.status === "ACTIVE"))
+                .map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.employeeCode} - {e.firstName} {e.lastName} ({e.status} | {e.position})
+                  </option>
+                ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Effective Date *</label>
+            <input
+              type="date"
+              required
+              value={effectiveDate}
+              onChange={(e) => setEffectiveDate(e.target.value)}
+              className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Statutory Reason / Investigation Summary *</label>
+            <textarea
+              rows={3}
+              required
+              placeholder={
+                mode === "SUSPENSION"
+                  ? "e.g. Pending discipline inquiry under Proclamation 1156/2011 Art. 27(4) regarding site property discrepancy..."
+                  : "e.g. Investigation concluded / department explanation accepted; employee reinstated to regular duty..."
+              }
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2"
+            />
+          </div>
+
+          <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={issueOfficialLetter}
+              onChange={(e) => setIssueOfficialLetter(e.target.checked)}
+              className="rounded text-rose-600"
+            />
+            Auto-generate Official TNT Notice Letter ({mode === "SUSPENSION" ? "ከስራ እና ከደመወዝ ማገድ" : "ወደ ስራ መመለስ"})
+          </label>
+
+          <div className="pt-3 border-t border-slate-200 flex justify-end gap-3">
+            <button type="button" onClick={onClose} className="px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded-lg">Cancel</button>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className={`px-5 py-2 text-sm font-bold text-white rounded-lg disabled:opacity-50 ${
+                mode === "SUSPENSION" ? "bg-rose-600 hover:bg-rose-700" : "bg-emerald-600 hover:bg-emerald-700"
+              }`}
+            >
+              {isSubmitting ? "Processing..." : mode === "SUSPENSION" ? "Execute Suspension" : "Reinstate to Active Duty"}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

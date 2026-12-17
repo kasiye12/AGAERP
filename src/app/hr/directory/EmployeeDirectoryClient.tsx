@@ -23,6 +23,7 @@ import {
   Printer,
   ShieldAlert,
   ArrowRightLeft,
+  RotateCcw,
 } from "lucide-react";
 import {
   AddEmployeeModal,
@@ -524,6 +525,16 @@ export default function EmployeeDirectoryClient({
                 />
 
                 <div className="flex items-center gap-1.5">
+                  {emp.status !== "ACTIVE" && (
+                    <Link
+                      href={`/hr/actions?action=REHIRE&employeeId=${emp.id}`}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200"
+                      title="Rehire Former Employee (መልሶ መቅጠር)"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      Rehire
+                    </Link>
+                  )}
                   <EditEmployeeModal employee={emp} />
                   <DeleteEmployeeModal
                     employeeId={emp.id}
@@ -657,6 +668,15 @@ export default function EmployeeDirectoryClient({
 
                     <td className="whitespace-nowrap py-3.5 pl-3 pr-4 sm:pr-6 text-right">
                       <div className="flex items-center justify-end gap-1.5">
+                        {emp.status !== "ACTIVE" && (
+                          <Link
+                            href={`/hr/actions?action=REHIRE&employeeId=${emp.id}`}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            Rehire
+                          </Link>
+                        )}
                         <EditEmployeeModal employee={emp} />
                         <DeleteEmployeeModal
                           employeeId={emp.id}

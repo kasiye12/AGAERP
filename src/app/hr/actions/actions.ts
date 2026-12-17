@@ -6,6 +6,13 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { requireModulePermission } from "@/lib/permissions";
 import { startWorkflowForEntity } from "@/lib/workflowEngine";
+import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
+import {
+  TNT_LETTER_TEMPLATES,
+  computeAmharicSalaryBreakdownText,
+  type LetterEmployeeContext,
+  type LetterTemplateOptions,
+} from "@/lib/hrLetterTemplates";
 
 async function assertPersonnelActionPermission(
   action: "CREATE" | "UPDATE" | "APPROVE" | "DELETE" = "UPDATE"
@@ -485,12 +492,101 @@ export async function promoteEmployee(payload: PromoteEmployeePayload) {
 export interface RehireEmployeePayload {
   employeeId: string;
   rehireDesignation: string;
+  department?: string;
+  projectId?: string;
   rehireSalary: number;
+  transportAllowance?: number;
+  perDiemDailyRate?: number;
+  perDiemDays?: number;
   contractType?: string;
   effectiveDate: string;
+  previousTerminationDate?: string;
   previousServiceYears?: number;
   reason?: string;
   remarks?: string;
+  issueOfficialLetter?: boolean;
+}
+
+async function createLinkedOfficialLetter(
+  tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+  params: {
+    emp: {
+      id: string;
+      employeeCode: string;
+      firstName: string;
+      lastName: string;
+      nameAmharic: string | null;
+      department: string;
+      departmentAmharic: string | null;
+      position: string;
+      positionAmharic: string | null;
+      basicSalary: unknown;
+      hireDate: Date;
+      status: string;
+      location: string | null;
+      employmentType: string;
+      isPensionExempt: boolean;
+      pensionExemptReason: string | null;
+      hasOtherCompanyPension: boolean;
+    };
+    templateId: string;
+    refPrefix: string;
+    effectiveDate: Date;
+    options?: LetterTemplateOptions;
+    overridePosition?: string;
+    overrideSalary?: number;
+    overrideDepartment?: string;
+    signatoryName: string;
+  }
+) {
+  const tmpl = TNT_LETTER_TEMPLATES.find((t) => t.id === params.templateId);
+  if (!tmpl) return null;
+
+  const dateEt = formatEthiopianDate(params.effectiveDate);
+  const ctx: LetterEmployeeContext = {
+    id: params.emp.id,
+    employeeCode: params.emp.employeeCode,
+    firstName: params.emp.firstName,
+    lastName: params.emp.lastName,
+    nameAmharic: params.emp.nameAmharic,
+    department: params.overrideDepartment || params.emp.department,
+    departmentAmharic: params.emp.departmentAmharic,
+    position: params.overridePosition || params.emp.position,
+    positionAmharic: params.emp.positionAmharic,
+    basicSalary: params.overrideSalary ?? Number(params.emp.basicSalary || 0),
+    hireDate: params.emp.hireDate.toISOString(),
+    status: params.emp.status,
+    location: params.emp.location,
+    employmentType: params.emp.employmentType,
+    isPensionExempt: params.emp.isPensionExempt,
+    pensionExemptReason: params.emp.pensionExemptReason,
+    hasOtherCompanyPension: params.emp.hasOtherCompanyPension,
+  };
+
+  const count = await tx.officialLetter.count();
+  const referenceNo = `OF/TNT/HR/${params.refPrefix}-${(count + 1).toString().padStart(4, "0")}`;
+  const recipientName = params.emp.nameAmharic || `${params.emp.firstName} ${params.emp.lastName}`;
+  const bodyText = tmpl.generateBody(ctx, { dateEt, ...params.options });
+
+  const letter = await tx.officialLetter.create({
+    data: {
+      referenceNo,
+      date: params.effectiveDate,
+      dateEt,
+      employeeId: params.emp.id,
+      recipientName,
+      recipientAddress: params.emp.location || "አዲስ አበባ",
+      letterType: tmpl.id,
+      subject: tmpl.subject,
+      bodyText,
+      signatoryName: params.signatoryName || "የሰው ኃይል አስተዳደርና ልማት መምሪያ",
+      signatoryTitle: "የሰው ኃይል አስተዳደርና ልማት መምሪያ ኃላፊ",
+      ccRecipients: JSON.stringify(tmpl.defaultCcs),
+      status: "ISSUED",
+    },
+  });
+
+  return letter;
 }
 
 export async function rehireEmployee(payload: RehireEmployeePayload) {
@@ -504,47 +600,117 @@ export async function rehireEmployee(payload: RehireEmployeePayload) {
 
     const emp = await prisma.employee.findUnique({
       where: { id: payload.employeeId },
+      include: { project: true },
     });
     if (!emp) throw new Error("Employee record not found");
 
-    const rehireSal = Number(payload.rehireSalary);
+    const selectedProject = payload.projectId
+      ? await prisma.project.findUnique({
+          where: { id: payload.projectId },
+          select: { id: true, name: true, location: true },
+        })
+      : null;
 
-    await prisma.$transaction(async (tx) => {
+    const rehireSal = Number(payload.rehireSalary);
+    const transport = Math.max(0, Number(payload.transportAllowance) || 0);
+    const pdDays = Math.max(0, Number(payload.perDiemDays) || 0);
+    const pdRate = Math.max(0, Number(payload.perDiemDailyRate) || 0);
+    const totalPerDiem = Math.round(pdDays * pdRate * 100) / 100;
+    const effectiveDt = new Date(payload.effectiveDate || new Date());
+
+    const { calc } = computeAmharicSalaryBreakdownText({
+      basicSalary: rehireSal,
+      transportAllowance: transport,
+      perDiemDays: pdDays,
+      perDiemDailyRate: pdRate,
+      isPensionExempt: emp.isPensionExempt,
+      pensionExemptReason: emp.pensionExemptReason,
+      hasOtherCompanyPension: emp.hasOtherCompanyPension,
+    });
+
+    const result = await prisma.$transaction(async (tx) => {
+      let letterId: string | null = null;
+      if (payload.issueOfficialLetter !== false) {
+        const prevTermEt = payload.previousTerminationDate
+          ? `ከ${formatEthiopianDate(new Date(payload.previousTerminationDate))}`
+          : undefined;
+        const letter = await createLinkedOfficialLetter(tx, {
+          emp,
+          templateId: "REHIRE",
+          refPrefix: "REH",
+          effectiveDate: effectiveDt,
+          overridePosition: payload.rehireDesignation,
+          overrideSalary: rehireSal,
+          overrideDepartment: payload.department || emp.department,
+          signatoryName: actor.username,
+          options: {
+            projectName: selectedProject?.name || emp.project?.name || emp.location || undefined,
+            transportAllowance: transport,
+            perDiemDays: pdDays,
+            perDiemDailyRate: pdRate,
+            previousTerminationDateEt: prevTermEt,
+          },
+        });
+        letterId = letter?.id || null;
+      }
+
+      const remarksCombined = [
+        payload.remarks?.trim(),
+        `Comp Breakdown -> Gross: ETB ${calc.grossEarnings.toFixed(2)}, Tax: ETB ${calc.incomeTax.toFixed(2)}, 7% Pension: ETB ${calc.employeePension7.toFixed(2)}, Net Pay: ETB ${calc.netPay.toFixed(2)}`,
+      ]
+        .filter(Boolean)
+        .join(" | ");
+
       await tx.personnelAction.create({
         data: {
           actionNumber,
           actionType: "REHIRE_EMPLOYEE",
           title: `Re-employment: ${emp.firstName} ${emp.lastName} (${payload.rehireDesignation})`,
           status: "APPROVED",
-          effectiveDate: new Date(payload.effectiveDate || new Date()),
+          effectiveDate: effectiveDt,
           employeeId: emp.id,
+          previousPosition: emp.position,
+          newPosition: payload.rehireDesignation,
+          previousSalary: Number(emp.basicSalary || 0),
+          newSalary: rehireSal,
+          toProjectId: selectedProject?.id || emp.projectId,
+          toProjectName: selectedProject?.name || emp.project?.name || null,
+          toLocation: selectedProject?.location || emp.location || null,
+          transferAllowance: transport + totalPerDiem,
           rehireDesignation: payload.rehireDesignation,
           rehireSalary: rehireSal,
           contractType: payload.contractType || "PERMANENT",
           previousServiceYears: payload.previousServiceYears ? Number(payload.previousServiceYears) : null,
-          reason: payload.reason || "Rehiring experienced staff for upcoming infrastructure contract",
-          remarks: payload.remarks || null,
+          reason: payload.reason || "Rehiring experienced former staff for open project assignment",
+          remarks: remarksCombined,
+          officialLetterRef: letterId,
           requestedBy: actor.username,
           approvedBy: actor.username,
           approvedAt: new Date(),
         },
       });
 
-      // Reactivate employee status
+      // Reactivate employee master record
       await tx.employee.update({
         where: { id: emp.id },
         data: {
           status: "ACTIVE",
           position: payload.rehireDesignation,
+          department: payload.department || emp.department,
           basicSalary: rehireSal,
           employmentType: payload.contractType || "PERMANENT",
+          ...(selectedProject ? { projectId: selectedProject.id, location: selectedProject.location || selectedProject.name } : {}),
         },
       });
+
+      return { letterId };
     });
 
     revalidatePath("/hr/actions");
     revalidatePath("/hr/directory");
-    return { success: true, actionNumber };
+    revalidatePath(`/hr/employee/${emp.id}`);
+    revalidatePath("/hr/letters");
+    return { success: true, actionNumber, letterId: result.letterId };
   } catch (err: any) {
     console.error("rehireEmployee error:", err);
     return { success: false, error: err.message || "Failed to rehire employee" };
@@ -882,5 +1048,272 @@ export async function createEmployeeChangeRequest(payload: CreateChangeRequestPa
   } catch (err: any) {
     console.error("createEmployeeChangeRequest error:", err);
     return { success: false, error: err.message || "Failed to submit change request" };
+  }
+}
+
+// ==========================================
+// 9. TNT SALARY ADJUSTMENT, ACTING DELEGATION & SUSPENSION/REINSTATEMENT
+// ==========================================
+
+export interface AdjustSalaryPayload {
+  employeeId: string;
+  newBasicSalary: number;
+  transportAllowance?: number;
+  perDiemDailyRate?: number;
+  perDiemDays?: number;
+  effectiveDate: string;
+  reason?: string;
+  issueOfficialLetter?: boolean;
+}
+
+export async function adjustEmployeeSalary(payload: AdjustSalaryPayload) {
+  try {
+    await assertPersonnelActionPermission("UPDATE");
+    const actor = await getActor();
+    const emp = await prisma.employee.findUnique({
+      where: { id: payload.employeeId },
+      include: { project: true },
+    });
+    if (!emp) throw new Error("Employee not found");
+
+    const count = await prisma.personnelAction.count({
+      where: { actionType: "SALARY_ADJUSTMENT" },
+    });
+    const actionNumber = `SAL-2026-${(count + 1).toString().padStart(4, "0")}`;
+
+    const prevSalary = Number(emp.basicSalary || 0);
+    const newSalary = Number(payload.newBasicSalary);
+    const increment = Math.round((newSalary - prevSalary) * 100) / 100;
+    const transport = Math.max(0, Number(payload.transportAllowance) || 0);
+    const pdDays = Math.max(0, Number(payload.perDiemDays) || 0);
+    const pdRate = Math.max(0, Number(payload.perDiemDailyRate) || 0);
+    const totalPerDiem = Math.round(pdDays * pdRate * 100) / 100;
+    const effectiveDt = new Date(payload.effectiveDate || new Date());
+
+    const { calc } = computeAmharicSalaryBreakdownText({
+      basicSalary: newSalary,
+      transportAllowance: transport,
+      perDiemDays: pdDays,
+      perDiemDailyRate: pdRate,
+      isPensionExempt: emp.isPensionExempt,
+      pensionExemptReason: emp.pensionExemptReason,
+      hasOtherCompanyPension: emp.hasOtherCompanyPension,
+    });
+
+    const result = await prisma.$transaction(async (tx) => {
+      let letterId: string | null = null;
+      if (payload.issueOfficialLetter !== false) {
+        const letter = await createLinkedOfficialLetter(tx, {
+          emp,
+          templateId: "SALARY_ADJUSTMENT",
+          refPrefix: "SAL",
+          effectiveDate: effectiveDt,
+          overrideSalary: newSalary,
+          signatoryName: actor.username,
+          options: {
+            projectName: emp.project?.name || emp.location || undefined,
+            incrementAmount: Math.max(0, increment),
+            transportAllowance: transport,
+            perDiemDays: pdDays,
+            perDiemDailyRate: pdRate,
+          },
+        });
+        letterId = letter?.id || null;
+      }
+
+      await tx.personnelAction.create({
+        data: {
+          actionNumber,
+          actionType: "SALARY_ADJUSTMENT",
+          title: `Salary Adjustment: ${emp.firstName} ${emp.lastName} (${increment >= 0 ? "+" : ""}${increment.toLocaleString()} ETB)`,
+          status: "APPROVED",
+          effectiveDate: effectiveDt,
+          employeeId: emp.id,
+          previousPosition: emp.position,
+          newPosition: emp.position,
+          previousSalary: prevSalary,
+          newSalary,
+          salaryIncrement: increment,
+          transferAllowance: transport + totalPerDiem,
+          reason: payload.reason || "Management performance review & salary/per-diem adjustment",
+          remarks: `Gross: ETB ${calc.grossEarnings.toFixed(2)} | Tax: ETB ${calc.incomeTax.toFixed(2)} | 7% Pension: ETB ${calc.employeePension7.toFixed(2)} | Net Pay: ETB ${calc.netPay.toFixed(2)}`,
+          officialLetterRef: letterId,
+          requestedBy: actor.username,
+          approvedBy: actor.username,
+          approvedAt: new Date(),
+        },
+      });
+
+      await tx.employee.update({
+        where: { id: emp.id },
+        data: { basicSalary: newSalary },
+      });
+
+      return { letterId };
+    });
+
+    revalidatePath("/hr/actions");
+    revalidatePath("/hr/directory");
+    revalidatePath(`/hr/employee/${emp.id}`);
+    revalidatePath("/hr/letters");
+    return { success: true, actionNumber, letterId: result.letterId };
+  } catch (err: any) {
+    console.error("adjustEmployeeSalary error:", err);
+    return { success: false, error: err.message || "Failed to adjust salary" };
+  }
+}
+
+export interface ActingDelegationPayload {
+  employeeId: string;
+  actingRole: string;
+  targetProjectName?: string;
+  effectiveDate: string;
+  responsibilityAllowance?: number;
+  reason?: string;
+  issueOfficialLetter?: boolean;
+}
+
+export async function createActingDelegation(payload: ActingDelegationPayload) {
+  try {
+    await assertPersonnelActionPermission("UPDATE");
+    const actor = await getActor();
+    const emp = await prisma.employee.findUnique({
+      where: { id: payload.employeeId },
+      include: { project: true },
+    });
+    if (!emp) throw new Error("Employee not found");
+
+    const count = await prisma.personnelAction.count({
+      where: { actionType: "ACTING_DELEGATION" },
+    });
+    const actionNumber = `ACT-2026-${(count + 1).toString().padStart(4, "0")}`;
+    const effectiveDt = new Date(payload.effectiveDate || new Date());
+    const allowance = Math.max(0, Number(payload.responsibilityAllowance) || 0);
+
+    const result = await prisma.$transaction(async (tx) => {
+      let letterId: string | null = null;
+      if (payload.issueOfficialLetter !== false) {
+        const letter = await createLinkedOfficialLetter(tx, {
+          emp,
+          templateId: "DELEGATION",
+          refPrefix: "DEL",
+          effectiveDate: effectiveDt,
+          signatoryName: actor.username,
+          options: {
+            actingRole: payload.actingRole,
+            projectName: payload.targetProjectName || emp.project?.name || emp.location || undefined,
+          },
+        });
+        letterId = letter?.id || null;
+      }
+
+      await tx.personnelAction.create({
+        data: {
+          actionNumber,
+          actionType: "ACTING_DELEGATION",
+          title: `Acting Delegation: ${emp.firstName} ${emp.lastName} as ${payload.actingRole}`,
+          status: "APPROVED",
+          effectiveDate: effectiveDt,
+          employeeId: emp.id,
+          previousPosition: emp.position,
+          newPosition: `Acting ${payload.actingRole}`,
+          toProjectName: payload.targetProjectName || emp.project?.name || null,
+          transferAllowance: allowance,
+          reason: payload.reason || "Temporary acting assignment and administrative signatory delegation",
+          officialLetterRef: letterId,
+          requestedBy: actor.username,
+          approvedBy: actor.username,
+          approvedAt: new Date(),
+        },
+      });
+
+      return { letterId };
+    });
+
+    revalidatePath("/hr/actions");
+    revalidatePath(`/hr/employee/${emp.id}`);
+    revalidatePath("/hr/letters");
+    return { success: true, actionNumber, letterId: result.letterId };
+  } catch (err: any) {
+    console.error("createActingDelegation error:", err);
+    return { success: false, error: err.message || "Failed to record acting delegation" };
+  }
+}
+
+export interface SuspendOrReinstatePayload {
+  employeeId: string;
+  mode: "SUSPENSION" | "REINSTATEMENT";
+  effectiveDate: string;
+  reason: string;
+  issueOfficialLetter?: boolean;
+}
+
+export async function suspendOrReinstateEmployee(payload: SuspendOrReinstatePayload) {
+  try {
+    await assertPersonnelActionPermission("UPDATE");
+    const actor = await getActor();
+    const emp = await prisma.employee.findUnique({
+      where: { id: payload.employeeId },
+      include: { project: true },
+    });
+    if (!emp) throw new Error("Employee not found");
+
+    const isSuspension = payload.mode === "SUSPENSION";
+    const actionType = isSuspension ? "SUSPENSION" : "REINSTATEMENT";
+    const count = await prisma.personnelAction.count({ where: { actionType } });
+    const actionNumber = `${isSuspension ? "SUSP" : "REIN"}-2026-${(count + 1).toString().padStart(4, "0")}`;
+    const effectiveDt = new Date(payload.effectiveDate || new Date());
+
+    const result = await prisma.$transaction(async (tx) => {
+      let letterId: string | null = null;
+      if (payload.issueOfficialLetter !== false) {
+        const letter = await createLinkedOfficialLetter(tx, {
+          emp,
+          templateId: isSuspension ? "SUSPENSION" : "REINSTATEMENT",
+          refPrefix: isSuspension ? "SUSP" : "REIN",
+          effectiveDate: effectiveDt,
+          signatoryName: actor.username,
+          options: {
+            projectName: emp.project?.name || emp.location || undefined,
+          },
+        });
+        letterId = letter?.id || null;
+      }
+
+      await tx.personnelAction.create({
+        data: {
+          actionNumber,
+          actionType,
+          title: isSuspension
+            ? `Disciplinary Suspension (Art. 27.4): ${emp.firstName} ${emp.lastName}`
+            : `Return to Duty / Reinstatement: ${emp.firstName} ${emp.lastName}`,
+          status: "APPROVED",
+          effectiveDate: effectiveDt,
+          employeeId: emp.id,
+          payrollFrozen: isSuspension,
+          reason: payload.reason,
+          officialLetterRef: letterId,
+          requestedBy: actor.username,
+          approvedBy: actor.username,
+          approvedAt: new Date(),
+        },
+      });
+
+      await tx.employee.update({
+        where: { id: emp.id },
+        data: { status: isSuspension ? "SUSPENDED" : "ACTIVE" },
+      });
+
+      return { letterId };
+    });
+
+    revalidatePath("/hr/actions");
+    revalidatePath("/hr/directory");
+    revalidatePath(`/hr/employee/${emp.id}`);
+    revalidatePath("/hr/letters");
+    return { success: true, actionNumber, letterId: result.letterId };
+  } catch (err: any) {
+    console.error("suspendOrReinstateEmployee error:", err);
+    return { success: false, error: err.message || "Failed to update employee duty status" };
   }
 }

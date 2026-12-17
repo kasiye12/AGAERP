@@ -56,6 +56,9 @@ export default async function OfficialLettersPage({
     }),
     prisma.employee.findMany({
       where: employeeWhere,
+      include: {
+        project: { select: { name: true } },
+      },
       orderBy: {
         firstName: "asc",
       },
@@ -109,6 +112,12 @@ export default async function OfficialLettersPage({
     basicSalary: Number(e.basicSalary || 0),
     hireDate: e.hireDate.toISOString(),
     status: e.status,
+    projectName: e.project?.name || null,
+    location: e.location || null,
+    employmentType: e.employmentType || null,
+    isPensionExempt: e.isPensionExempt,
+    pensionExemptReason: e.pensionExemptReason || null,
+    hasOtherCompanyPension: e.hasOtherCompanyPension,
   }));
 
   const letterheadSettings = companySetting;

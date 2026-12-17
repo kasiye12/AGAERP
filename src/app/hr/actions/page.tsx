@@ -14,11 +14,16 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default async function PersonnelActionsPage() {
+export default async function PersonnelActionsPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ action?: string; employeeId?: string }>;
+}) {
   const session = await getServerSession(authOptions);
   if (!session?.user) {
     redirect("/login");
   }
+  const sp = (await searchParams) || {};
   const [
     actions,
     passports,
@@ -98,6 +103,7 @@ export default async function PersonnelActionsPage() {
         basicSalary: true,
         location: true,
         status: true,
+        projectId: true,
       },
     }),
     prisma.project.findMany({
@@ -161,6 +167,8 @@ export default async function PersonnelActionsPage() {
     requestedBy: a.requestedBy,
     approvedBy: a.approvedBy,
     approvedAt: a.approvedAt ? a.approvedAt.toISOString() : null,
+    officialLetterRef: a.officialLetterRef,
+    previousServiceYears: a.previousServiceYears ? Number(a.previousServiceYears) : null,
   }));
 
   const serializedPassports = passports.map((p) => ({
@@ -259,6 +267,7 @@ export default async function PersonnelActionsPage() {
     basicSalary: Number(e.basicSalary),
     location: e.location,
     status: e.status,
+    projectId: e.projectId,
   }));
 
   return (
@@ -270,6 +279,8 @@ export default async function PersonnelActionsPage() {
         tickets={serializedTickets}
         employees={serializedEmployees}
         projects={projects}
+        initialAction={sp.action}
+        initialEmployeeId={sp.employeeId}
       />
     </div>
   );

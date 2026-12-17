@@ -27,6 +27,11 @@ import {
 import { CompanyLetterhead, LetterheadSettings } from "@/components/common/CompanyLetterhead";
 import { createOfficialLetter, deleteOfficialLetter } from "./actions";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import {
+  TNT_LETTER_TEMPLATES,
+  getDefaultEthiopianDate,
+  type LetterTemplate,
+} from "@/lib/hrLetterTemplates";
 
 export interface SerializedEmployee {
   id: string;
@@ -41,6 +46,12 @@ export interface SerializedEmployee {
   basicSalary: number;
   hireDate: string;
   status: string;
+  projectName?: string | null;
+  location?: string | null;
+  employmentType?: string | null;
+  isPensionExempt?: boolean;
+  pensionExemptReason?: string | null;
+  hasOtherCompanyPension?: boolean;
 }
 
 export interface SerializedOfficialLetter {
@@ -74,142 +85,7 @@ export interface OfficialLettersClientViewProps {
   prefilledDepartment?: string | null;
 }
 
-// Pre-defined Amharic Templates
-interface LetterTemplate {
-  id: string;
-  nameAm: string;
-  nameEn: string;
-  subject: string;
-  generateBody: (emp: SerializedEmployee, dateEt: string) => string;
-  defaultCcs: string[];
-}
-
-const TEMPLATES: LetterTemplate[] = [
-  {
-    id: "CONTRACT_EXTENSION",
-    nameAm: "የኮንትራት የስራ ቅጥር ማራዘሚያ",
-    nameEn: "Contract Employment Extension",
-    subject: "ጉዳዩ: የኮንትራት የስራ ቅጥር ማራዘምን ይመለከታል ::",
-    generateBody: (emp, dateEt) => {
-      const name = emp.nameAmharic || `${emp.firstName} ${emp.lastName}`;
-      const position = emp.positionAmharic || emp.position;
-      const dept = emp.departmentAmharic || emp.department;
-      return `እርስዎ በድርጅታችን ውስጥ ${dept} ስር ${position} የስራ መደብ ከግንቦት 01 ቀን 2012 ዓ.ም ጀምሮ ለ1(አንድ) ዓመት ኮንትራት ቅጥር በዋናው መ/ቤት የተቀጠሩ መሆኑ ይታወቃል : :
-
-በዚህ መሰረት የስራ ውልዎ ለ1(አንድ) ዓመት የስራ ቀናት እንዲራዘም የተወሰነ ስለሆነ ከ${dateEt || "ነሐሴ 1 ቀን 2018"} እስከ ነሐሴ 30 ቀን 2019 ዓ.ም ጀምሮ የተራዘመ መሆኑን እየገለጽን የስራ ውልዎ የሚያበቃው ጳጉሜ 1 ቀን 2019 ዓ.ም መሆኑን አሳስባለሁ : :`;
-    },
-    defaultCcs: ["ለዋናው ሥራ አስኪያጅ", "ለፋይናንስ መምሪያ", "ለግል ማህደራቸው", "ቲኤንቲ"],
-  },
-  {
-    id: "EXPERIENCE",
-    nameAm: "የስራ ልምድ ማስረጃ ደብዳቤ",
-    nameEn: "Work Experience & Service Certificate",
-    subject: "ጉዳዩ: የስራ ልምድ ማስረጃ መስጠትን ይመለከታል ::",
-    generateBody: (emp) => {
-      const name = emp.nameAmharic || `${emp.firstName} ${emp.lastName}`;
-      const position = emp.positionAmharic || emp.position;
-      const dept = emp.departmentAmharic || emp.department;
-      const salary = emp.basicSalary ? emp.basicSalary.toLocaleString() : "በውል መሰረት";
-      return `ለማንኛውም የሚመለከተው ሁሉ፡
-
-${name} በድርጅታችን በቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች ውስጥ በ${dept} ስር በ${position} የስራ መደብ ላይ በወር የተጣራ ደመወዝ ብር ${salary} (የኢትዮጵያ ብር) እየተከፈላቸው በታማኝነትና በትጋት ሲያገለግሉ የቆዩ መሆናቸውን እየገለጽን፤ የሚፈለግባቸውን ማንኛውንም የመንግስት ግብርና የጡረታ መዋጮ ሙሉ በሙሉ የተቆረጠላቸው መሆኑን እናረጋግጣለን : :
-
-ይህ የስራ ልምድ ማስረጃ የተሰጠው በራሳቸው ጠያቂነት ለመልካም አገልግሎት እንዲውል ነው : :`;
-    },
-    defaultCcs: ["ለግል ማህደራቸው", "ቲኤንቲ ኮንስትራክሽን"],
-  },
-  {
-    id: "EMPLOYMENT_CONFIRMATION",
-    nameAm: "የስራ ቅጥርና የደመወዝ ማረጋገጫ",
-    nameEn: "Employment Confirmation & Salary Certificate",
-    subject: "ጉዳዩ: የስራ ቅጥርና የደመወዝ ማረጋገጫ መስጠትን ይመለከታል ::",
-    generateBody: (emp) => {
-      const name = emp.nameAmharic || `${emp.firstName} ${emp.lastName}`;
-      const position = emp.positionAmharic || emp.position;
-      const dept = emp.departmentAmharic || emp.department;
-      const salary = emp.basicSalary ? emp.basicSalary.toLocaleString() : "በውል መሰረት";
-      return `የሚመለከተው የብድርና ቁጠባ / የባንክ ተቋም፡
-
-${name} በድርጅታችን ውስጥ በ${dept} ስር በ${position} የስራ መደብ በቋሚነት ተቀጥረው በማገልገል ላይ የሚገኙ ሠራተኛችን መሆናቸውንና የወር መደበኛ ደመወዛቸው ብር ${salary} (የኢትዮጵያ ብር) መሆኑን እናረጋግጣለን : :`;
-    },
-    defaultCcs: ["ለፋይናንስ መምሪያ", "ለግል ማህደራቸው"],
-  },
-  {
-    id: "OFFER_LETTER",
-    nameAm: "የስራ ቅጥር የቅበላ ደብዳቤ (Offer Letter)",
-    nameEn: "Official Employment Offer Letter",
-    subject: "ጉዳዩ: የስራ ቅጥር አቅርቦት ማሳወቅን ይመለከታል ::",
-    generateBody: (emp, dateEt) => {
-      const name = emp.nameAmharic || `${emp.firstName} ${emp.lastName}`;
-      const position = emp.positionAmharic || emp.position;
-      const dept = emp.departmentAmharic || emp.department;
-      const salary = emp.basicSalary ? emp.basicSalary.toLocaleString() : "ስምምነት የተደረገበት";
-      return `ለ${name}፡
-አዲስ አበባ
-
-በድርጅታችን በቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች ውስጥ በ${dept} ስር በ${position} የስራ መደብ ላይ የተጣራ የወር ደመወዝ ብር ${salary} (የኢትዮጵያ ብር) እየተከፈለዎት በቋሚነት/ኮንትራት ለመቅጠር ዝግጁ መሆናችንን በደስታ እንገልጻለን : :
-
-ይህንን የቅጥር አቅርቦት ተቀብለው ከ${dateEt || "ነሐሴ 1 ቀን 2018 ዓ.ም"} ጀምሮ በዋናው መስሪያ ቤት የሰው ኃይል አስተዳደር በመቅረብ ሪፖርት እንዲያደርጉና አስፈላጊውን የቅጥር ፎርማሊቲ እንዲያጠናቅቁ በአክብሮት እናሳስባለን : :`;
-    },
-    defaultCcs: ["ለዋናው ሥራ አስኪያጅ", "ለሰው ኃይል መምሪያ", "ለፋይናንስ መምሪያ", "ለግል ማህደራቸው"],
-  },
-  {
-    id: "PROMOTION",
-    nameAm: "የደረጃ ጭማሪና የዝውውር ደብዳቤ",
-    nameEn: "Promotion & Internal Reassignment Letter",
-    subject: "ጉዳዩ: የስራ መደብ እድገትና ዝውውርን ይመለከታል ::",
-    generateBody: (emp) => {
-      const name = emp.nameAmharic || `${emp.firstName} ${emp.lastName}`;
-      const position = emp.positionAmharic || emp.position;
-      const dept = emp.departmentAmharic || emp.department;
-      return `እርስዎ በድርጅታችን ላሳዩት ከፍተኛ የስራ ትጋትና የላቀ ውጤት እውቅና በመስጠት በ${dept} ስር ወደ ${position} የስራ መደብ እድገት የተሰጠዎት መሆኑን በደስታ እንገልጻለን : :
-
-አዲሱን ኃላፊነትዎን በታማኝነትና በቅንነት እንዲወጡ እያሳሰብን መልካም የስራ ዘመን እንመኝልዎታለን : :`;
-    },
-    defaultCcs: ["ለዋናው ሥራ አስኪያጅ", "ለፋይናንስ መምሪያ", "ለግል ማህደራቸው"],
-  },
-  {
-    id: "WARNING",
-    nameAm: "የማስጠንቀቂያ ደብዳቤ",
-    nameEn: "Disciplinary / Warning Letter",
-    subject: "ጉዳዩ: የጽሁፍ ማስጠንቀቂያ መስጠትን ይመለከታል ::",
-    generateBody: (emp) => {
-      const name = emp.nameAmharic || `${emp.firstName} ${emp.lastName}`;
-      return `በአሰሪና ሰራተኛ አዋጅ ቁጥር 1156/2011 እና በድርጅቱ የውስጥ የስራ ደንብ መሰረት የተሰጠዎትን የስራ መመሪያ ባለማክበርዎ ምክንያት ይህ የመጀመሪያ የጽሁፍ ማስጠንቀቂያ የተሰጠዎት መሆኑን እንገልጻለን : :
-
-ወደፊት መሰል የስራ ግድፈቶች እንዳይደገሙ በጥብቅ እያሳሰብን ድርጊቱ የሚደገም ከሆነ ህጋዊ እርምጃ የሚወሰድ መሆኑን እናሳስባለን : :`;
-    },
-    defaultCcs: ["ለሰው ኃይል አስተዳደር", "ለግል ማህደራቸው"],
-  },
-  {
-    id: "LEAVE_APPROVAL",
-    nameAm: "የዓመት ፈቃድ ማረጋገጫ ደብዳቤ",
-    nameEn: "Annual Leave Approval Letter",
-    subject: "ጉዳዩ: የዓመት እረፍት ፈቃድ መፈቀዱን ይመለከታል ::",
-    generateBody: (emp, dateEt) => {
-      const name = emp.nameAmharic || `${emp.firstName} ${emp.lastName}`;
-      return `ለ${name} ያመለከቱት የዓመት እረፍት ፈቃድ ጥያቄ የተፈቀደ ስለሆነ ከ${dateEt || "ነሐሴ 1 ቀን 2018 ዓ.ም"} ጀምሮ ፈቃድዎን ተጠቅመው በተገቢው ቀን ወደ ስራ ገበታዎ እንዲመለሱ እናሳስባለን : :`;
-    },
-    defaultCcs: ["ለቅርብ ኃላፊ", "ለግል ማህደራቸው"],
-  },
-  {
-    id: "CLEARANCE",
-    nameAm: "የስራ መልቀቂያና ንብረት ማስረከቢያ (Clearance)",
-    nameEn: "Staff Clearance & Handover Certificate",
-    subject: "ጉዳዩ: የስራ መልቀቂያና ንብረት ማስረከብ ማረጋገጫን ይመለከታል ::",
-    generateBody: (emp) => {
-      const name = emp.nameAmharic || `${emp.firstName} ${emp.lastName}`;
-      const position = emp.positionAmharic || emp.position;
-      const dept = emp.departmentAmharic || emp.department;
-      return `ለማንኛውም የሚመለከተው አካል፡
-
-${name} በድርጅታችን በቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች ውስጥ በ${dept} ስር በ${position} የስራ መደብ ሲያገለግሉ ቆይተው በፈቃዳቸው የስራ ውላቸውን ያቋረጡ መሆኑን እንገልጻለን : :
-
-በዚህ መሰረት በእጃቸው የነበረውን ማንኛውንም የድርጅቱን ንብረት፣ የፋይናንስ ሂሳብና የስራ ኃላፊነት ሙሉ በሙሉ አስረክበው የክሊራንስ (Clearance) ሂደታቸውን ያጠናቀቁ መሆናቸውን እናረጋግጣለን : :`;
-    },
-    defaultCcs: ["ለሰው ኃይል መምሪያ", "ለፋይናንስ መምሪያ", "ለንብረት ክፍል", "ለግል ማህደራቸው"],
-  },
-];
+const TEMPLATES: LetterTemplate[] = TNT_LETTER_TEMPLATES;
 
 export function OfficialLettersClientView({
   initialLetters,
@@ -241,14 +117,23 @@ export function OfficialLettersClientView({
     preselectedEmployeeId || (prefilledRecipientName ? "" : defaultEmp?.id || "")
   );
 
-  const initialTmplId = preselectedTemplateId || "CONTRACT_EXTENSION";
+  const initialTmplId = preselectedTemplateId || "REHIRE";
   const initialTmpl = TEMPLATES.find((t) => t.id === initialTmplId) || TEMPLATES[0];
 
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(initialTmplId);
   const [customRefNo, setCustomRefNo] = useState<string>(
-    `OF/AGA/HR/2018/${Math.floor(1000 + Math.random() * 9000)}`
+    `OF/TNT/HR/2018/${Math.floor(1000 + Math.random() * 9000)}`
   );
-  const [dateEt, setDateEt] = useState<string>("ነሐሴ 1 ቀን 2018 ዓ.ም");
+  const [dateEt, setDateEt] = useState<string>(() => getDefaultEthiopianDate());
+
+  // Compensation & TNT Parameter Helper State
+  const [transportAllowance, setTransportAllowance] = useState<string>("1376");
+  const [perDiemDailyRate, setPerDiemDailyRate] = useState<string>("0");
+  const [perDiemDays, setPerDiemDays] = useState<string>("0");
+  const [incrementAmount, setIncrementAmount] = useState<string>("3500");
+  const [unusedLeaveDays, setUnusedLeaveDays] = useState<string>("0");
+  const [actingRoleInput, setActingRoleInput] = useState<string>("");
+  const [isVoluntaryResignation, setIsVoluntaryResignation] = useState<boolean>(false);
 
   const initialRecipient =
     prefilledRecipientName ||
@@ -292,10 +177,22 @@ export function OfficialLettersClientView({
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   // Helper for generating body with fallback for non-employee recipient
+  const getTemplateOptions = () => ({
+    dateEt,
+    transportAllowance: Number(transportAllowance) || 0,
+    perDiemDailyRate: Number(perDiemDailyRate) || 0,
+    perDiemDays: Number(perDiemDays) || 0,
+    incrementAmount: Number(incrementAmount) || 0,
+    unusedLeaveDays: Number(unusedLeaveDays) || 0,
+    actingRole: actingRoleInput || undefined,
+    isVoluntaryResignation,
+  });
+
   const generateBodyWithFallback = (tmpl: LetterTemplate, empId: string, customName: string) => {
     const emp = employees.find((e) => e.id === empId);
+    const opts = getTemplateOptions();
     if (emp) {
-      return tmpl.generateBody(emp, dateEt);
+      return tmpl.generateBody(emp, opts);
     }
     const syntheticEmp: SerializedEmployee = {
       id: "",
@@ -311,7 +208,7 @@ export function OfficialLettersClientView({
       hireDate: new Date().toISOString(),
       status: "ACTIVE",
     };
-    return tmpl.generateBody(syntheticEmp, dateEt);
+    return tmpl.generateBody(syntheticEmp, opts);
   };
 
   // Handle Employee Change
@@ -332,7 +229,7 @@ export function OfficialLettersClientView({
 
     const amharicName = emp.nameAmharic || `${emp.firstName} ${emp.lastName}`;
     setRecipientName(amharicName);
-    setBodyText(tmpl.generateBody(emp, dateEt));
+    setBodyText(tmpl.generateBody(emp, getTemplateOptions()));
   };
 
   // Handle Template Change
@@ -341,6 +238,11 @@ export function OfficialLettersClientView({
     const tmpl = TEMPLATES.find((t) => t.id === tmplId) || TEMPLATES[0];
     setSubject(tmpl.subject);
     setCcs(tmpl.defaultCcs);
+    setBodyText(generateBodyWithFallback(tmpl, selectedEmpId, recipientName));
+  };
+
+  const handleRegenerateWithCalc = () => {
+    const tmpl = TEMPLATES.find((t) => t.id === selectedTemplateId) || TEMPLATES[0];
     setBodyText(generateBodyWithFallback(tmpl, selectedEmpId, recipientName));
   };
 
@@ -569,13 +471,12 @@ export function OfficialLettersClientView({
                 onChange={(e) => setTypeFilter(e.target.value)}
                 className="text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
-                <option value="ALL">All Letter Types</option>
-                <option value="CONTRACT_EXTENSION">የኮንትራት ማራዘሚያ (Extension)</option>
-                <option value="EXPERIENCE">የስራ ልምድ (Experience)</option>
-                <option value="EMPLOYMENT_CONFIRMATION">የስራ ቅጥርና ደመወዝ (Confirmation)</option>
-                <option value="PROMOTION">የደረጃ እድገት (Promotion)</option>
-                <option value="WARNING">የማስጠንቀቂያ (Warning)</option>
-                <option value="LEAVE_APPROVAL">የዓመት ፈቃድ (Leave)</option>
+                <option value="ALL">All TNT Letter Types ({TEMPLATES.length})</option>
+                {TEMPLATES.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.nameAm}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
@@ -778,6 +679,97 @@ export function OfficialLettersClientView({
                 className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-semibold"
               />
             </div>
+
+            {/* TNT Compensation & Parameter Helper */}
+            {["REHIRE", "PROBATION_EMPLOYMENT", "SALARY_ADJUSTMENT", "PROMOTION", "TRANSFER", "TERMINATION", "DELEGATION", "TO_WHOM_ENGLISH"].includes(selectedTemplateId) && (
+              <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-[11px] text-slate-700 dark:text-slate-200">
+                    TNT Payroll / Letter Parameter Helper
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleRegenerateWithCalc}
+                    className="px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold"
+                  >
+                    Recalculate Body
+                  </button>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="block text-[10px] text-slate-500">Transport (ETB)</label>
+                    <input
+                      type="number"
+                      value={transportAllowance}
+                      onChange={(e) => setTransportAllowance(e.target.value)}
+                      className="w-full px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-[11px]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-slate-500">Per Diem / Day</label>
+                    <input
+                      type="number"
+                      value={perDiemDailyRate}
+                      onChange={(e) => setPerDiemDailyRate(e.target.value)}
+                      className="w-full px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-[11px]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-slate-500">Per Diem Days</label>
+                    <input
+                      type="number"
+                      value={perDiemDays}
+                      onChange={(e) => setPerDiemDays(e.target.value)}
+                      className="w-full px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-[11px]"
+                    />
+                  </div>
+                </div>
+                {selectedTemplateId === "SALARY_ADJUSTMENT" && (
+                  <div>
+                    <label className="block text-[10px] text-slate-500">Net Increment Amount (ETB)</label>
+                    <input
+                      type="number"
+                      value={incrementAmount}
+                      onChange={(e) => setIncrementAmount(e.target.value)}
+                      className="w-full px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-[11px]"
+                    />
+                  </div>
+                )}
+                {selectedTemplateId === "TERMINATION" && (
+                  <div>
+                    <label className="block text-[10px] text-slate-500">Unused Annual Leave Days</label>
+                    <input
+                      type="number"
+                      value={unusedLeaveDays}
+                      onChange={(e) => setUnusedLeaveDays(e.target.value)}
+                      className="w-full px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-[11px]"
+                    />
+                  </div>
+                )}
+                {selectedTemplateId === "DELEGATION" && (
+                  <div>
+                    <label className="block text-[10px] text-slate-500">Acting Role Title</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. የፕሮጀክት አስተዳደር ኃላፊ"
+                      value={actingRoleInput}
+                      onChange={(e) => setActingRoleInput(e.target.value)}
+                      className="w-full px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px]"
+                    />
+                  </div>
+                )}
+                {selectedTemplateId === "TO_WHOM_ENGLISH" && (
+                  <label className="flex items-center gap-2 text-[11px] text-slate-700 dark:text-slate-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={isVoluntaryResignation}
+                      onChange={(e) => setIsVoluntaryResignation(e.target.checked)}
+                    />
+                    Voluntary resignation closing (instead of &quot;cannot be considered a release letter&quot;)
+                  </label>
+                )}
+              </div>
+            )}
 
             {/* Body Text */}
             <div>
