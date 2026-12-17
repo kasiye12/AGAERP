@@ -55,6 +55,12 @@ export default async function ClearancePage() {
       orderBy: { terminationDate: "desc" },
     }),
     prisma.employee.findMany({
+      where: {
+        status: { in: ["ACTIVE", "ON_LEAVE", "SUSPENDED", "ABSCONDED"] },
+        ...(accessibleProjectIds !== null
+          ? { OR: [{ projectId: null }, { projectId: { in: accessibleProjectIds } }] }
+          : {}),
+      },
       select: {
         id: true,
         employeeCode: true,

@@ -91,6 +91,26 @@ interface ProjectOption {
   location?: string | null;
 }
 
+export interface CancellationRequestOption {
+  id: string;
+  actionNumber: string;
+  employeeId: string;
+  cancellationType?: string | null;
+  effectiveDate: string | Date;
+  noticePeriodDays?: number | null;
+  reason?: string | null;
+  status: string;
+  employee: {
+    id: string;
+    employeeCode: string;
+    firstName: string;
+    lastName: string;
+    position: string;
+    department: string;
+    basicSalary: number;
+  };
+}
+
 // ==========================================
 // 1. TRANSFER EMPLOYEE MODAL
 // ==========================================
@@ -160,14 +180,16 @@ export function TransferEmployeeModal({
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Select Employee *</label>
+            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+              Select Active Employee * ({employees.filter((e) => e.status === "ACTIVE").length} Active)
+            </label>
             <select
               required
               value={employeeId}
               onChange={(e) => setEmployeeId(e.target.value)}
               className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-blue-500"
             >
-              <option value="">-- Choose Employee --</option>
+              <option value="">-- Choose Active Employee --</option>
               {employees.filter((e) => e.status === "ACTIVE").map((e) => (
                 <option key={e.id} value={e.id}>
                   {e.employeeCode} - {e.firstName} {e.lastName} ({e.position} | Current: {e.location || "HQ"})
@@ -345,19 +367,23 @@ export function AbscondingModal({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Select Employee *</label>
+            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+              Select Active / On-Leave Employee *
+            </label>
             <select
               required
               value={employeeId}
               onChange={(e) => setEmployeeId(e.target.value)}
               className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-red-500"
             >
-              <option value="">-- Choose Employee --</option>
-              {employees.filter((e) => e.status !== "TERMINATED").map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.employeeCode} - {e.firstName} {e.lastName} ({e.position} | {e.location})
-                </option>
-              ))}
+              <option value="">-- Choose Active Employee --</option>
+              {employees
+                .filter((e) => e.status === "ACTIVE" || e.status === "ON_LEAVE")
+                .map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.employeeCode} - {e.firstName} {e.lastName} ({e.position} | {e.location || "HQ"})
+                  </option>
+                ))}
             </select>
           </div>
 
@@ -435,11 +461,14 @@ export function CancellationRequestModal({
   isOpen,
   onClose,
   employees,
+  openRequestEmployeeIds = [],
 }: {
   isOpen: boolean;
   onClose: () => void;
   employees: EmployeeOption[];
+  openRequestEmployeeIds?: string[];
 }) {
+  const router = useRouter();
   const [employeeId, setEmployeeId] = useState("");
   const [cancellationType, setCancellationType] = useState("RESIGNATION");
   const [effectiveDate, setEffectiveDate] = useState(new Date().toISOString().split("T")[0]);
@@ -448,6 +477,12 @@ export function CancellationRequestModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!isOpen) return null;
+
+  const eligibleEmployees = employees.filter(
+    (e) =>
+      (e.status === "ACTIVE" || e.status === "ON_LEAVE") &&
+      !openRequestEmployeeIds.includes(e.id)
+  );
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -461,8 +496,12 @@ export function CancellationRequestModal({
         noticePeriodDays: Number(noticePeriodDays) || 30,
         reason,
       });
-      if (res.success) onClose();
-      else alert(res.error);
+      if (res.success) {
+        router.refresh();
+        onClose();
+      } else {
+        alert(res.error);
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -488,7 +527,9 @@ export function CancellationRequestModal({
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Select Employee *</label>
+            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+              Select Active Employee * ({eligibleEmployees.length} eligible)
+            </label>
             <select
               required
               value={employeeId}
@@ -496,7 +537,7 @@ export function CancellationRequestModal({
               className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-amber-500"
             >
               <option value="">-- Choose Employee --</option>
-              {employees.filter((e) => e.status === "ACTIVE").map((e) => (
+              {eligibleEmployees.map((e) => (
                 <option key={e.id} value={e.id}>
                   {e.employeeCode} - {e.firstName} {e.lastName} ({e.position} | {e.department})
                 </option>
@@ -516,6 +557,7 @@ export function CancellationRequestModal({
                 <option value="END_OF_CONTRACT">End of Contract (Project Completion)</option>
                 <option value="MUTUAL_AGREEMENT">Mutual Separation</option>
                 <option value="RETIREMENT">Statutory Retirement</option>
+                <option value="TERMINATION">Termination Notice (Art. 27/28)</option>
               </select>
             </div>
             <div>
@@ -582,22 +624,71 @@ export function CancelEmployeeModal({
   isOpen,
   onClose,
   employees,
+  cancellationRequests = [],
+  onOpenCancellationRequest,
 }: {
   isOpen: boolean;
   onClose: () => void;
   employees: EmployeeOption[];
+  cancellationRequests?: CancellationRequestOption[];
+  onOpenCancellationRequest?: () => void;
 }) {
+  const router = useRouter();
   const [employeeId, setEmployeeId] = useState("");
-  const [cancellationType, setCancellationType] = useState("TERMINATION");
+  const [cancellationType, setCancellationType] = useState("RESIGNATION");
   const [effectiveDate, setEffectiveDate] = useState(new Date().toISOString().split("T")[0]);
-  const [gratuityAmount, setGratuityAmount] = useState("25000");
-  const [leaveEncashment, setLeaveEncashment] = useState("12000");
-  const [deductionsAmount, setDeductionsAmount] = useState("3000");
+  const [gratuityAmount, setGratuityAmount] = useState("0");
+  const [leaveEncashment, setLeaveEncashment] = useState("0");
+  const [deductionsAmount, setDeductionsAmount] = useState("0");
   const [clearanceRef, setClearanceRef] = useState("CLR-2026-092");
   const [reason, setReason] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!isOpen) return null;
+
+  const activeRequests = cancellationRequests.filter((req) => {
+    const emp = employees.find((e) => e.id === req.employeeId);
+    return (
+      req.status !== "COMPLETED" &&
+      req.status !== "REJECTED" &&
+      (!emp || emp.status !== "TERMINATED")
+    );
+  });
+
+  const selectedRequest = activeRequests.find((r) => r.employeeId === employeeId);
+  const selectedEmployee = employees.find((e) => e.id === employeeId);
+
+  const handleSelectRequestedEmployee = (empId: string) => {
+    setEmployeeId(empId);
+    const req = activeRequests.find((r) => r.employeeId === empId);
+    const emp = employees.find((e) => e.id === empId);
+    if (req) {
+      const cat = req.cancellationType || "RESIGNATION";
+      setCancellationType(cat);
+      const effIso =
+        typeof req.effectiveDate === "string"
+          ? req.effectiveDate.split("T")[0]
+          : new Date(req.effectiveDate).toISOString().split("T")[0];
+      setEffectiveDate(effIso);
+      setReason(req.reason || "");
+      setClearanceRef(`CLR-${req.actionNumber}`);
+
+      // Compute baseline Art. 39/40 Ethiopian severance when involuntary, 0 on voluntary resignation
+      if (emp) {
+        const dailyWage = (emp.basicSalary || 0) / 30;
+        const years = emp.hireDate
+          ? Math.max(0, (new Date(effIso).getTime() - new Date(emp.hireDate).getTime()) / (365.25 * 86400000))
+          : 1;
+        const isSeveranceEligible = cat === "TERMINATION" || cat === "END_OF_CONTRACT" || cat === "RETIREMENT";
+        const severance = isSeveranceEligible && years >= 1
+          ? Math.round((30 * dailyWage + Math.max(0, years - 1) * 10 * dailyWage) * 100) / 100
+          : 0;
+        setGratuityAmount(severance.toFixed(2));
+        setLeaveEncashment("0");
+        setDeductionsAmount("0");
+      }
+    }
+  };
 
   const gratuity = Number(gratuityAmount) || 0;
   const leave = Number(leaveEncashment) || 0;
@@ -620,8 +711,12 @@ export function CancelEmployeeModal({
         netSettlement,
         reason,
       });
-      if (res.success) onClose();
-      else alert(res.error);
+      if (res.success) {
+        router.refresh();
+        onClose();
+      } else {
+        alert(res.error);
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -636,8 +731,8 @@ export function CancelEmployeeModal({
               <UserX className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-bold text-lg">Cancel Employee & Final Settlement (የስራ ማጠቃለያ ስምምነት)</h3>
-              <p className="text-xs text-slate-400">Formal Contract Cancellation & Gratuity Calculation</p>
+              <h3 className="font-bold text-lg">Cancel Employee &amp; Final Settlement (የስራ ማጠቃለያ ስምምነት)</h3>
+              <p className="text-xs text-slate-400">Finalize Pending Cancellation Requests &amp; Art. 39/40 Settlement</p>
             </div>
           </div>
           <button onClick={onClose} className="text-slate-400 hover:text-white transition">
@@ -646,104 +741,156 @@ export function CancelEmployeeModal({
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Select Employee *</label>
-            <select
-              required
-              value={employeeId}
-              onChange={(e) => setEmployeeId(e.target.value)}
-              className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-red-500"
-            >
-              <option value="">-- Choose Employee --</option>
-              {employees.filter((e) => e.status !== "TERMINATED").map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.employeeCode} - {e.firstName} {e.lastName} ({e.position} | Salary: ETB {e.basicSalary.toLocaleString()})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Cancellation Category *</label>
-              <select
-                value={cancellationType}
-                onChange={(e) => setCancellationType(e.target.value)}
-                className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-red-500"
-              >
-                <option value="TERMINATION">Termination by Employer</option>
-                <option value="RESIGNATION">Resignation Clearance</option>
-                <option value="END_OF_CONTRACT">End of Contract (Project Closure)</option>
-                <option value="MUTUAL_AGREEMENT">Mutual Agreement</option>
-              </select>
+          {activeRequests.length === 0 ? (
+            <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-2">
+              <div className="font-bold flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4 text-amber-600" />
+                No Requested Employees Awaiting Exit Cancellation
+              </div>
+              <p className="text-amber-800">
+                Only employees with a submitted Cancellation Request (#4) can be finalized here. Submit a Cancellation Request first.
+              </p>
+              {onOpenCancellationRequest && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenCancellationRequest();
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs"
+                >
+                  Open Cancellation Request (#4)
+                </button>
+              )}
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Clearance Certificate Ref</label>
-              <input
-                type="text"
-                value={clearanceRef}
-                onChange={(e) => setClearanceRef(e.target.value)}
-                className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-500"
-              />
-            </div>
-          </div>
-
-          {/* Settlement Computation Box */}
-          <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
-            <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-              <DollarSign className="w-4 h-4 text-emerald-600" />
-              Final Settlement Computation (ETB)
-            </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          ) : (
+            <>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">Severance / Gratuity</label>
-                <input
-                  type="number"
-                  min="0"
-                  value={gratuityAmount}
-                  onChange={(e) => setGratuityAmount(e.target.value)}
-                  className="w-full text-xs border border-slate-300 rounded px-2.5 py-1.5 focus:ring-1 focus:ring-emerald-500"
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                  Select Requested Employee * ({activeRequests.length} Pending Exit Requests)
+                </label>
+                <select
+                  required
+                  value={employeeId}
+                  onChange={(e) => handleSelectRequestedEmployee(e.target.value)}
+                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-red-500"
+                >
+                  <option value="">-- Choose Requested Employee --</option>
+                  {activeRequests.map((req) => (
+                    <option key={req.id} value={req.employeeId}>
+                      {req.actionNumber} — {req.employee.employeeCode} {req.employee.firstName} {req.employee.lastName} ({req.cancellationType || "RESIGNATION"} | Status: {req.status})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {selectedRequest && (
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  <div>
+                    <span className="text-slate-500 block">Request Ref</span>
+                    <strong className="font-mono text-slate-900">{selectedRequest.actionNumber}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block">Position &amp; Salary</span>
+                    <strong className="text-slate-900">
+                      {selectedRequest.employee.position} • ETB{" "}
+                      {(selectedEmployee?.basicSalary ?? selectedRequest.employee.basicSalary).toLocaleString()}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block">Notice Period</span>
+                    <strong className="text-slate-900">{selectedRequest.noticePeriodDays ?? 30} days</strong>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Cancellation Category *</label>
+                  <select
+                    value={cancellationType}
+                    onChange={(e) => setCancellationType(e.target.value)}
+                    className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-red-500"
+                  >
+                    <option value="RESIGNATION">Resignation Clearance</option>
+                    <option value="TERMINATION">Termination by Employer</option>
+                    <option value="END_OF_CONTRACT">End of Contract (Project Closure)</option>
+                    <option value="MUTUAL_AGREEMENT">Mutual Agreement</option>
+                    <option value="RETIREMENT">Statutory Retirement</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Clearance Certificate Ref</label>
+                  <input
+                    type="text"
+                    value={clearanceRef}
+                    onChange={(e) => setClearanceRef(e.target.value)}
+                    className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-500"
+                  />
+                </div>
+              </div>
+
+              {/* Settlement Computation Box */}
+              <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
+                <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                  <DollarSign className="w-4 h-4 text-emerald-600" />
+                  Final Settlement Computation (ETB • Proc. 1156/2019)
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">Severance (Art. 39)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={gratuityAmount}
+                      onChange={(e) => setGratuityAmount(e.target.value)}
+                      className="w-full text-xs border border-slate-300 rounded px-2.5 py-1.5 focus:ring-1 focus:ring-emerald-500 font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">Unused Leave Pay</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={leaveEncashment}
+                      onChange={(e) => setLeaveEncashment(e.target.value)}
+                      className="w-full text-xs border border-slate-300 rounded px-2.5 py-1.5 focus:ring-1 focus:ring-emerald-500 font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">Deductions (Advances)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={deductionsAmount}
+                      onChange={(e) => setDeductionsAmount(e.target.value)}
+                      className="w-full text-xs border border-slate-300 rounded px-2.5 py-1.5 focus:ring-1 focus:ring-red-500 font-mono"
+                    />
+                  </div>
+                </div>
+                <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-sm font-bold text-slate-900">
+                  <span>Net Settlement Payable:</span>
+                  <span className="text-emerald-700 font-mono text-base">
+                    ETB {netSettlement.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Remarks &amp; Sign-off Notes</label>
+                <textarea
+                  rows={2}
+                  placeholder="e.g. Model 19 store tools surrendered; ID card returned; Final pay voucher authorized."
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-500"
                 />
               </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">Unused Leave Pay</label>
-                <input
-                  type="number"
-                  min="0"
-                  value={leaveEncashment}
-                  onChange={(e) => setLeaveEncashment(e.target.value)}
-                  className="w-full text-xs border border-slate-300 rounded px-2.5 py-1.5 focus:ring-1 focus:ring-emerald-500"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">Deductions (Advances)</label>
-                <input
-                  type="number"
-                  min="0"
-                  value={deductionsAmount}
-                  onChange={(e) => setDeductionsAmount(e.target.value)}
-                  className="w-full text-xs border border-slate-300 rounded px-2.5 py-1.5 focus:ring-1 focus:ring-red-500"
-                />
-              </div>
-            </div>
-            <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-sm font-bold text-slate-900">
-              <span>Net Settlement Payable:</span>
-              <span className="text-emerald-700 font-mono text-base">
-                ETB {netSettlement.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </span>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Remarks & Sign-off Notes</label>
-            <textarea
-              rows={2}
-              placeholder="e.g. Model 19 store tools surrendered; ID card returned; Final pay voucher authorized."
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-500"
-            />
-          </div>
+            </>
+          )}
 
           <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-3">
             <button
@@ -753,14 +900,16 @@ export function CancelEmployeeModal({
             >
               Cancel
             </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="px-5 py-2 text-sm font-bold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 rounded-lg shadow-sm flex items-center gap-2"
-            >
-              <UserX className="w-4 h-4" />
-              {isSubmitting ? "Finalizing..." : "Execute Exit Cancellation"}
-            </button>
+            {activeRequests.length > 0 && (
+              <button
+                type="submit"
+                disabled={isSubmitting || !employeeId}
+                className="px-5 py-2 text-sm font-bold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 rounded-lg shadow-sm flex items-center gap-2"
+              >
+                <UserX className="w-4 h-4" />
+                {isSubmitting ? "Finalizing..." : "Execute Exit Cancellation"}
+              </button>
+            )}
           </div>
         </form>
       </div>
@@ -1681,11 +1830,13 @@ export function PassportControlModal({
               className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-purple-500"
             >
               <option value="">-- Choose Employee --</option>
-              {employees.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.employeeCode} - {e.firstName} {e.lastName} ({e.position})
-                </option>
-              ))}
+              {employees
+                .filter((e) => e.status === "ACTIVE" || e.status === "ON_LEAVE")
+                .map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.employeeCode} - {e.firstName} {e.lastName} ({e.position})
+                  </option>
+                ))}
             </select>
           </div>
 
@@ -1872,11 +2023,13 @@ export function ReimbursementRequestModal({
               className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-emerald-500"
             >
               <option value="">-- Choose Employee --</option>
-              {employees.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.employeeCode} - {e.firstName} {e.lastName} ({e.position})
-                </option>
-              ))}
+              {employees
+                .filter((e) => e.status === "ACTIVE" || e.status === "ON_LEAVE")
+                .map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.employeeCode} - {e.firstName} {e.lastName} ({e.position})
+                  </option>
+                ))}
             </select>
           </div>
 
@@ -2081,11 +2234,13 @@ export function AirlineTicketRequestModal({
               className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-sky-500"
             >
               <option value="">-- Choose Employee --</option>
-              {employees.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.employeeCode} - {e.firstName} {e.lastName} ({e.position})
-                </option>
-              ))}
+              {employees
+                .filter((e) => e.status === "ACTIVE" || e.status === "ON_LEAVE")
+                .map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.employeeCode} - {e.firstName} {e.lastName} ({e.position})
+                  </option>
+                ))}
             </select>
           </div>
 
@@ -2462,51 +2617,58 @@ export function EmployeeBulkTransferModal({
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-semibold text-slate-700 uppercase">
-                Select Crew Members ({selectedIds.length} Selected) *
-              </label>
-              <button
-                type="button"
-                onClick={() => {
-                  if (selectedIds.length === employees.length) setSelectedIds([]);
-                  else setSelectedIds(employees.map((e) => e.id));
-                }}
-                className="text-xs text-blue-600 hover:underline"
-              >
-                {selectedIds.length === employees.length ? "Deselect All" : "Select All Active"}
-              </button>
-            </div>
-            <div className="border border-slate-300 rounded-xl p-2 max-h-48 overflow-y-auto space-y-1.5 bg-slate-50">
-              {employees.map((e) => {
-                const checked = selectedIds.includes(e.id);
-                return (
-                  <div
-                    key={e.id}
-                    onClick={() => toggleEmployee(e.id)}
-                    className={`flex items-center justify-between p-2 rounded-lg cursor-pointer transition text-xs ${
-                      checked ? "bg-blue-50 border border-blue-300 text-blue-900" : "bg-white border border-slate-200 text-slate-700"
-                    }`}
+          {(() => {
+            const activeCrew = employees.filter((e) => e.status === "ACTIVE");
+            return (
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-semibold text-slate-700 uppercase">
+                    Select Active Crew Members ({selectedIds.length} / {activeCrew.length} Selected) *
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (selectedIds.length === activeCrew.length) setSelectedIds([]);
+                      else setSelectedIds(activeCrew.map((e) => e.id));
+                    }}
+                    className="text-xs text-blue-600 hover:underline"
                   >
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => {}}
-                        className="rounded text-blue-600 pointer-events-none"
-                      />
-                      <span className="font-semibold">{e.firstName} {e.lastName}</span>
-                      <span className="text-slate-500">({e.employeeCode})</span>
-                    </div>
-                    <div className="text-slate-500 font-mono">
-                      {e.position} | {e.location || "HQ"}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+                    {selectedIds.length === activeCrew.length && activeCrew.length > 0
+                      ? "Deselect All"
+                      : "Select All Active"}
+                  </button>
+                </div>
+                <div className="border border-slate-300 rounded-xl p-2 max-h-48 overflow-y-auto space-y-1.5 bg-slate-50">
+                  {activeCrew.map((e) => {
+                    const checked = selectedIds.includes(e.id);
+                    return (
+                      <div
+                        key={e.id}
+                        onClick={() => toggleEmployee(e.id)}
+                        className={`flex items-center justify-between p-2 rounded-lg cursor-pointer transition text-xs ${
+                          checked ? "bg-blue-50 border border-blue-300 text-blue-900" : "bg-white border border-slate-200 text-slate-700"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => {}}
+                            className="rounded text-blue-600 pointer-events-none"
+                          />
+                          <span className="font-semibold">{e.firstName} {e.lastName}</span>
+                          <span className="text-slate-500">({e.employeeCode})</span>
+                        </div>
+                        <div className="text-slate-500 font-mono">
+                          {e.position} | {e.location || "HQ"}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -2674,11 +2836,13 @@ export function EmployeeChangeRequestModal({
               className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-emerald-500"
             >
               <option value="">-- Choose Employee --</option>
-              {employees.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.employeeCode} - {e.firstName} {e.lastName} ({e.position})
-                </option>
-              ))}
+              {employees
+                .filter((e) => e.status === "ACTIVE" || e.status === "ON_LEAVE")
+                .map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.employeeCode} - {e.firstName} {e.lastName} ({e.position})
+                  </option>
+                ))}
             </select>
           </div>
 
@@ -3428,7 +3592,11 @@ export function SuspensionReinstatementModal({
             >
               <option value="">-- Choose Employee --</option>
               {employees
-                .filter((e) => (mode === "REINSTATEMENT" ? e.status !== "ACTIVE" : e.status === "ACTIVE"))
+                .filter((e) =>
+                  mode === "REINSTATEMENT"
+                    ? e.status === "SUSPENDED" || e.status === "ABSCONDED"
+                    : e.status === "ACTIVE" || e.status === "ON_LEAVE"
+                )
                 .map((e) => (
                   <option key={e.id} value={e.id}>
                     {e.employeeCode} - {e.firstName} {e.lastName} ({e.status} | {e.position})

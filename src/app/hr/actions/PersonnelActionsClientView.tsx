@@ -540,11 +540,13 @@ export default function PersonnelActionsClientView({
           >
             <div className="flex items-center justify-between mb-1.5">
               <UserX className="w-4 h-4 text-red-700 group-hover:scale-110" />
-              <span className="text-[10px] font-bold text-slate-400">#5</span>
+              <span className="text-[10px] font-bold text-slate-400">
+                #5 ({actions.filter((a) => a.actionType === "CANCELLATION_REQUEST" && a.status !== "COMPLETED" && a.status !== "REJECTED").length})
+              </span>
             </div>
             <div>
               <div className="text-xs font-bold text-slate-900 group-hover:text-red-700">Cancel Employee</div>
-              <div className="text-[10px] text-slate-500 truncate">Final settlement pay</div>
+              <div className="text-[10px] text-slate-500 truncate">Finalize requested exit</div>
             </div>
           </button>
 
@@ -1601,11 +1603,23 @@ export default function PersonnelActionsClientView({
         isOpen={showCancellationReqModal}
         onClose={() => setShowCancellationReqModal(false)}
         employees={employees}
+        openRequestEmployeeIds={actions
+          .filter(
+            (a) =>
+              a.actionType === "CANCELLATION_REQUEST" &&
+              a.status !== "COMPLETED" &&
+              a.status !== "REJECTED"
+          )
+          .map((a) => a.employeeId)}
       />
       <CancelEmployeeModal
         isOpen={showCancelModal}
         onClose={() => setShowCancelModal(false)}
         employees={employees}
+        cancellationRequests={actions.filter(
+          (a) => a.actionType === "CANCELLATION_REQUEST"
+        )}
+        onOpenCancellationRequest={() => setShowCancellationReqModal(true)}
       />
       <PromoteEmployeeModal
         isOpen={showPromoteModal}

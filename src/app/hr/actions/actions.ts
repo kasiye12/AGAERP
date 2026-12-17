@@ -366,6 +366,9 @@ export async function finalizeCancelEmployee(payload: FinalizeCancelEmployeePayl
       where: { id: payload.employeeId },
     });
     if (!emp) throw new Error("Employee not found");
+    if (emp.status === "TERMINATED") {
+      throw new Error("Employee is already terminated.");
+    }
 
     const gratuity = Number(payload.gratuityAmount || 0);
     const leave = Number(payload.leaveEncashment || 0);
@@ -395,6 +398,20 @@ export async function finalizeCancelEmployee(payload: FinalizeCancelEmployeePayl
         },
       });
 
+      // Mark open cancellation requests for this employee as COMPLETED
+      await tx.personnelAction.updateMany({
+        where: {
+          employeeId: emp.id,
+          actionType: "CANCELLATION_REQUEST",
+          status: { in: ["PENDING", "APPROVED"] },
+        },
+        data: {
+          status: "COMPLETED",
+          approvedBy: actor.username,
+          approvedAt: new Date(),
+        },
+      });
+
       // Update employee status to TERMINATED
       await tx.employee.update({
         where: { id: emp.id },
@@ -406,6 +423,7 @@ export async function finalizeCancelEmployee(payload: FinalizeCancelEmployeePayl
 
     revalidatePath("/hr/actions");
     revalidatePath("/hr/directory");
+    revalidatePath("/hr/clearance");
     return { success: true, actionNumber };
   } catch (err: any) {
     console.error("finalizeCancelEmployee error:", err);
