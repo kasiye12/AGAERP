@@ -49,6 +49,11 @@ import {
   PrintableEnterpriseManpowerModal,
 } from "./DailyManpowerModals";
 import { LetterheadSettings } from "@/components/common/CompanyLetterhead";
+import { DailyWorkersPanel } from "./components/DailyWorkersPanel";
+import {
+  SerializedDailyWorker,
+  SerializedDailyWorkerAttendance,
+} from "./workerTypes";
 import {
   deleteDailyManpowerReport,
   toggleStaffAttendanceStatus,
@@ -61,6 +66,9 @@ interface DailyManpowerClientViewProps {
   reports: SerializedDailyManpowerReport[];
   projects: ProjectOption[];
   employees: EmployeeOption[];
+  dailyWorkers?: SerializedDailyWorker[];
+  workerAttendances?: SerializedDailyWorkerAttendance[];
+  locations?: string[];
   letterheadSettings?: LetterheadSettings;
 }
 
@@ -89,6 +97,9 @@ export default function DailyManpowerClientView({
   reports: initialReports,
   projects,
   employees,
+  dailyWorkers = [],
+  workerAttendances = [],
+  locations = [],
   letterheadSettings,
 }: DailyManpowerClientViewProps) {
   const [reports, setReports] = useState(initialReports);
@@ -186,8 +197,8 @@ export default function DailyManpowerClientView({
     customEndDate,
   ]);
   const [activeTab, setActiveTab] = useState<
-    "summary" | "casual" | "contract" | "permanent" | "distribution" | "history" | "settlement"
-  >("summary");
+    "workers" | "summary" | "casual" | "contract" | "permanent" | "distribution" | "history" | "settlement"
+  >("workers");
 
   // Selected single report for detailed viewing & printing
   const [selectedReportId, setSelectedReportId] = useState<string>(
@@ -1144,7 +1155,19 @@ export default function DailyManpowerClientView({
       </div>
 
       {/* WORKSPACE NAVIGATION TABS */}
-      <div className="flex border-b border-gray-200 dark:border-slate-800 gap-1 overflow-x-auto">
+      <div className="print:hidden flex border-b border-gray-200 dark:border-slate-800 gap-1 overflow-x-auto">
+        <button
+          onClick={() => setActiveTab("workers")}
+          className={`px-4 py-2.5 text-xs font-bold border-b-2 flex items-center gap-2 whitespace-nowrap transition-colors cursor-pointer ${
+            activeTab === "workers"
+              ? "border-blue-600 text-blue-600 dark:text-blue-400 bg-blue-50/40 dark:bg-blue-950/20"
+              : "border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+          }`}
+        >
+          <Users className="w-4 h-4 text-blue-600" />
+          Daily Workers &amp; Attendance / Reports ({dailyWorkers.length})
+        </button>
+
         <button
           onClick={() => setActiveTab("summary")}
           className={`px-4 py-2.5 text-xs font-bold border-b-2 flex items-center gap-2 whitespace-nowrap transition-colors cursor-pointer ${
@@ -1234,6 +1257,19 @@ export default function DailyManpowerClientView({
       </div>
 
       {/* TAB CONTENT AREAS */}
+
+      {/* ========================================================= */}
+      {/* TAB 0: REGISTERED DAILY WORKERS, ATTENDANCE & REPORTS     */}
+      {/* ========================================================= */}
+      {activeTab === "workers" && (
+        <DailyWorkersPanel
+          workers={dailyWorkers}
+          attendances={workerAttendances}
+          projects={projects}
+          locations={locations}
+          letterheadSettings={letterheadSettings}
+        />
+      )}
 
       {/* ========================================================= */}
       {/* TAB 1: MASTER DAILY SUMMARY                               */}

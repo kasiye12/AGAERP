@@ -71,6 +71,7 @@ import {
   PayrollCompanyInfo,
   PayrollProjectOption,
   PayrollActiveEmployeeOption,
+  PayrollRetirementAlert,
   formatEtb,
   getPayrollLineBreakdown,
 } from "./types";
@@ -94,6 +95,7 @@ interface PayrollClientViewProps {
   prevYear?: number;
   perDiemClaims?: SerializedPerDiemClaim[];
   activeEmployees?: PayrollActiveEmployeeOption[];
+  retirementAlerts?: PayrollRetirementAlert[];
   companyInfo?: PayrollCompanyInfo;
 }
 
@@ -127,6 +129,7 @@ export default function PayrollClientView({
   prevYear,
   perDiemClaims = [],
   activeEmployees = [],
+  retirementAlerts = [],
   companyInfo,
 }: PayrollClientViewProps) {
   const router = useRouter();
@@ -669,6 +672,58 @@ export default function PayrollClientView({
         </div>
       )}
 
+      {/* Retirement & Automatic Pension Exemption Alerts Banner */}
+      {retirementAlerts.length > 0 && (
+        <div className="print:hidden p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800/60 space-y-2.5">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+              <h2 className="text-xs font-extrabold uppercase tracking-wider text-amber-900 dark:text-amber-300">
+                Retirement Eligibility &amp; Automatic Pension Alerts ({retirementAlerts.length})
+              </h2>
+            </div>
+            <span className="text-[11px] text-amber-800 dark:text-amber-300 font-medium">
+              Employees aged ≥60 are automatically excluded from pension deductions
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+            {retirementAlerts.slice(0, 6).map((alert) => (
+              <Link
+                key={alert.employeeId}
+                href={`/hr/employee/${alert.employeeId}`}
+                className={`p-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 transition-colors ${
+                  alert.isRetirementReached
+                    ? "bg-rose-50/80 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200 hover:bg-rose-100/70"
+                    : "bg-white dark:bg-slate-900 border-amber-200/80 dark:border-amber-800/50 text-gray-800 dark:text-gray-200 hover:bg-amber-50"
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="font-bold truncate">
+                    {alert.employeeName}{" "}
+                    <span className="font-mono text-[10px] opacity-70">({alert.employeeCode})</span>
+                  </div>
+                  <div className="text-[11px] opacity-80 truncate">
+                    {alert.department} • Age: {alert.currentAge ?? "—"} yrs
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="font-bold text-[10px] uppercase">
+                    {alert.isRetirementReached
+                      ? "Retired / Exempt (0%)"
+                      : `In ${alert.daysUntilRetirement}d`}
+                  </div>
+                  <div className="font-mono text-[10px] opacity-75">
+                    {alert.retirementDate
+                      ? new Date(alert.retirementDate).toLocaleDateString()
+                      : "—"}
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* 5 Clean Ethiopian Statutory KPI Cards */}
       <div className="print:hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 shadow-xs">
@@ -914,7 +969,7 @@ export default function PayrollClientView({
                     <th className="py-3 px-3 text-right">Gross</th>
                     <th className="py-3 px-3 text-right">Taxable Base</th>
                     <th className="py-3 px-3 text-right text-rose-600">Income Tax</th>
-                    <th className="py-3 px-3 text-right text-amber-600">Pension (7%/11%)</th>
+                    <th className="py-3 px-3 text-right text-amber-600">Pension (Emp / Co.)</th>
                     <th className="py-3 px-3 text-right">Loan Ded.</th>
                     <th className="py-3 px-3 text-right text-emerald-600 font-bold">Net Salary</th>
                     <th className="py-3 px-3 text-center">Status</th>
@@ -985,14 +1040,24 @@ export default function PayrollClientView({
                           </td>
                           <td className="py-3 px-3 text-right font-mono text-amber-600">
                             {pr.isPensionExempt ? (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                                Exempt (0%)
+                              <span
+                                className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                                title={pr.pensionExemptReason || "Pension Exempt"}
+                              >
+                                {pr.pensionExemptReason === "OVER_60" || pr.isRetirementReached
+                                  ? "Auto-Exempt (≥60)"
+                                  : "Exempt (0%)"}
                               </span>
                             ) : (
                               <>
-                                <div>{formatEtb(b.empPension)}</div>
+                                <div>
+                                  {formatEtb(b.empPension)}{" "}
+                                  <span className="text-[9px] text-gray-400">
+                                    ({pr.employeePensionRate ?? 7}%)
+                                  </span>
+                                </div>
                                 <div className="text-[10px] text-gray-400">
-                                  Co: {formatEtb(b.empyrPension)}
+                                  Co: {formatEtb(b.empyrPension)} ({pr.employerPensionRate ?? 11}%)
                                 </div>
                               </>
                             )}

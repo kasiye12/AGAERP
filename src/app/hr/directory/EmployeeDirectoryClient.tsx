@@ -68,6 +68,11 @@ export default function EmployeeDirectoryClient({
     const temporary = employees.filter((e) => e.employmentType === "TEMPORARY").length;
     const apprentice = employees.filter((e) => e.employmentType === "APPRENTICE").length;
     const totalSalary = employees.reduce((acc, e) => acc + e.basicSalary, 0);
+    const retirementAlerts = employees.filter(
+      (e) =>
+        (e.status === "ACTIVE" || e.status === "ON_LEAVE") &&
+        (e.isRetirementReached || e.isApproachingRetirement)
+    );
 
     return {
       total,
@@ -76,6 +81,7 @@ export default function EmployeeDirectoryClient({
       temporary,
       apprentice,
       totalSalary,
+      retirementAlerts,
       permRatio: total > 0 ? Math.round((permanent / total) * 100) : 0,
     };
   }, [employees]);
@@ -236,6 +242,53 @@ export default function EmployeeDirectoryClient({
           <AddEmployeeModal />
         </div>
       </div>
+
+      {/* Retirement Alerts & Pension Exemption Strip */}
+      {stats.retirementAlerts.length > 0 && (
+        <div className="p-4 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800/60 space-y-2">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
+              <AlertCircle className="w-4 h-4 text-amber-600" />
+              Retirement &amp; Automatic Pension Exemption Alerts ({stats.retirementAlerts.length})
+            </span>
+            <span className="text-[11px] text-amber-800 dark:text-amber-300">
+              Staff aged ≥60 are automatically excluded from pension deductions
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+            {stats.retirementAlerts.slice(0, 6).map((emp) => (
+              <Link
+                key={emp.id}
+                href={`/hr/employee/${emp.id}`}
+                className={`p-2.5 rounded-lg border text-xs flex items-center justify-between gap-2 ${
+                  emp.isRetirementReached
+                    ? "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200"
+                    : "bg-white dark:bg-slate-900 border-amber-200/80 dark:border-amber-800/50 text-gray-800 dark:text-gray-200"
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="font-bold truncate">
+                    {emp.firstName} {emp.lastName}
+                  </div>
+                  <div className="text-[10px] opacity-80 truncate">
+                    {emp.department} • Age {emp.currentAge ?? "—"} yrs
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="font-bold text-[10px] uppercase">
+                    {emp.isRetirementReached
+                      ? "Retired (0% Pension)"
+                      : `In ${emp.daysUntilRetirement}d`}
+                  </div>
+                  <div className="font-mono text-[10px] opacity-75">
+                    {emp.retirementDate ? emp.retirementDate.split("T")[0] : "—"}
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Filter Tabs & Search Bar */}
       <div className="space-y-3">
@@ -496,7 +549,20 @@ export default function EmployeeDirectoryClient({
                   <div className="flex justify-between">
                     <span className="text-gray-400">POEPA Pension:</span>
                     <span className="font-mono text-gray-700 dark:text-gray-300">
-                      {emp.pensionId || "Pending"}
+                      {emp.pensionId || "Pending"}{" "}
+                      <span
+                        className={`ml-1 text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                          emp.isPensionExempt
+                            ? "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
+                            : "bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
+                        }`}
+                      >
+                        {emp.isRetirementReached
+                          ? "≥60 Auto-Exempt"
+                          : emp.isPensionExempt
+                          ? "Exempt (0%)"
+                          : `${emp.employeePensionRate ?? 7}%/${emp.employerPensionRate ?? 11}%`}
+                      </span>
                     </span>
                   </div>
                   <div className="flex justify-between">

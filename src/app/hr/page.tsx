@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
+import { calculateRetirementInfo } from "@/lib/ethiopianPayrollTax";
 
 export const dynamic = "force-dynamic";
 
@@ -56,22 +57,33 @@ export default async function HRPage() {
     return acc + Number(emp.basicSalary || 0);
   }, 0);
 
-  const serializedEmployees = employees.map((emp) => ({
-    id: emp.id,
-    employeeCode: emp.employeeCode,
-    firstName: emp.firstName,
-    lastName: emp.lastName,
-    gender: emp.gender || null,
-    department: emp.department,
-    position: emp.position,
-    basicSalary: Number(emp.basicSalary || 0),
-    employmentType: emp.employmentType || "PERMANENT",
-    hireDate: emp.hireDate.toISOString(),
-    status: emp.status,
-    tinNumber: emp.tinNumber || null,
-    pensionId: emp.pensionId || null,
-    bankAccount: emp.bankAccount || null,
-  }));
+  const serializedEmployees = employees.map((emp) => {
+    const retirementAge = Number(emp.retirementAge ?? 60);
+    const rInfo = calculateRetirementInfo(emp.dateOfBirth, retirementAge);
+    return {
+      id: emp.id,
+      employeeCode: emp.employeeCode,
+      firstName: emp.firstName,
+      lastName: emp.lastName,
+      gender: emp.gender || null,
+      department: emp.department,
+      position: emp.position,
+      basicSalary: Number(emp.basicSalary || 0),
+      employmentType: emp.employmentType || "PERMANENT",
+      hireDate: emp.hireDate.toISOString(),
+      status: emp.status,
+      tinNumber: emp.tinNumber || null,
+      pensionId: emp.pensionId || null,
+      bankAccount: emp.bankAccount || null,
+      currentAge: rInfo.currentAge,
+      retirementAge,
+      retirementDate: rInfo.retirementDate,
+      daysUntilRetirement: rInfo.daysUntilRetirement,
+      isRetirementReached: rInfo.isRetirementReached,
+      isApproachingRetirement: rInfo.isApproachingRetirement,
+      isPensionExempt: rInfo.isRetirementReached || Boolean(emp.isPensionExempt),
+    };
+  });
 
   const serializedUsers = users.map((u) => ({
     id: u.id,

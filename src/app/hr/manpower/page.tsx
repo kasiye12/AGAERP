@@ -10,6 +10,10 @@ import {
   ProjectOption,
   EmployeeOption,
 } from "./DailyManpowerModals";
+import {
+  SerializedDailyWorker,
+  SerializedDailyWorkerAttendance,
+} from "./workerTypes";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +36,7 @@ export default async function DailyManpowerPage() {
     ? { projectId: { in: accessibleProjectIds } }
     : undefined;
 
-  const [projects, employees, rawReports, companySetting] = await Promise.all([
+  const [projects, employees, rawReports, companySetting, rawWorkers, rawAttendances, rawWorkLocations] = await Promise.all([
     prisma.project.findMany({
       where: projectWhere,
       select: {
@@ -72,6 +76,41 @@ export default async function DailyManpowerPage() {
       orderBy: [{ reportDate: "desc" }, { createdAt: "desc" }],
     }),
     getCompanySettings(),
+    prisma.dailyWorker.findMany({
+      where: accessibleProjectIds !== null
+        ? { OR: [{ projectId: null }, { projectId: { in: accessibleProjectIds } }] }
+        : undefined,
+      include: {
+        project: { select: { id: true, name: true } },
+        attendances: {
+          select: { approvedDays: true, calculatedWage: true },
+        },
+      },
+      orderBy: { workerCode: "asc" },
+    }),
+    prisma.dailyWorkerAttendance.findMany({
+      where: accessibleProjectIds !== null
+        ? { OR: [{ projectId: null }, { projectId: { in: accessibleProjectIds } }] }
+        : undefined,
+      include: {
+        worker: {
+          select: {
+            id: true,
+            workerCode: true,
+            fullName: true,
+            trade: true,
+            overtimeHourlyRate: true,
+          },
+        },
+        project: { select: { id: true, name: true } },
+      },
+      orderBy: [{ workDate: "desc" }, { createdAt: "desc" }],
+      take: 2500,
+    }),
+    prisma.workLocation.findMany({
+      select: { name: true },
+      orderBy: { name: "asc" },
+    }),
   ]);
 
   const serializedReports: SerializedDailyManpowerReport[] = rawReports.map((r) => {
@@ -168,12 +207,74 @@ export default async function DailyManpowerPage() {
     logoUrl: companySetting.logoUrl,
   };
 
+  const serializedWorkers: SerializedDailyWorker[] = rawWorkers.map((w) => {
+    const totalDaysWorked = w.attendances.reduce(
+      (sum, a) => sum + Number(a.approvedDays || 0),
+      0
+    );
+    const totalEarnedWage = w.attendances.reduce(
+      (sum, a) => sum + Number(a.calculatedWage || 0),
+      0
+    );
+    return {
+      id: w.id,
+      workerCode: w.workerCode,
+      fullName: w.fullName,
+      fullNameAmharic: w.fullNameAmharic,
+      phone: w.phone,
+      nationalId: w.nationalId,
+      trade: w.trade,
+      skillLevel: w.skillLevel,
+      department: w.department,
+      location: w.location,
+      projectId: w.projectId,
+      projectName: w.project?.name || null,
+      dailyWageRate: Number(w.dailyWageRate),
+      overtimeHourlyRate: Number(w.overtimeHourlyRate),
+      hireDate: w.hireDate.toISOString(),
+      status: w.status,
+      notes: w.notes,
+      totalDaysWorked,
+      totalEarnedWage,
+    };
+  });
+
+  const serializedWorkerAttendances: SerializedDailyWorkerAttendance[] = rawAttendances.map((a) => ({
+    id: a.id,
+    workerId: a.workerId,
+    workerCode: a.worker.workerCode,
+    workerName: a.worker.fullName,
+    trade: a.worker.trade,
+    workDate: a.workDate.toISOString(),
+    workDateKey: a.workDate.toISOString().split("T")[0],
+    projectId: a.projectId,
+    projectName: a.project?.name || null,
+    location: a.location,
+    department: a.department,
+    attendanceStatus: a.attendanceStatus,
+    approvedDays: Number(a.approvedDays),
+    regularHours: Number(a.regularHours),
+    otHours: Number(a.otHours),
+    dailyRateApplied: Number(a.dailyRateApplied),
+    overtimeHourlyRate: Number(a.worker.overtimeHourlyRate || 0),
+    calculatedWage: Number(a.calculatedWage),
+    approvalStatus: a.approvalStatus,
+    approvedBy: a.approvedBy,
+    approvedAt: a.approvedAt ? a.approvedAt.toISOString() : null,
+    remarks: a.remarks,
+  }));
+
+  const locations = rawWorkLocations.map((l) => l.name);
+
   return (
     <div className="p-4 md:p-6 lg:p-8 max-w-[1600px] mx-auto">
       <DailyManpowerClientView
         reports={serializedReports}
         projects={projectOptions}
         employees={employeeOptions}
+        dailyWorkers={serializedWorkers}
+        workerAttendances={serializedWorkerAttendances}
+        locations={locations}
         letterheadSettings={letterheadSettings}
       />
     </div>

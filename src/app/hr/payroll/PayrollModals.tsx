@@ -320,6 +320,11 @@ export function EditPayrollRecordModal({
     hasOtherCompanyPension?: boolean;
     employeeAge?: number | null;
     dateOfBirth?: string | null;
+    employeePensionRate?: number;
+    employerPensionRate?: number;
+    retirementAge?: number;
+    retirementDate?: string | null;
+    isRetirementReached?: boolean;
     pendingTimesheet?: {
       timesheetId: string;
       timesheetNo: string;
@@ -351,26 +356,46 @@ export function EditPayrollRecordModal({
   const [distanceKm, setDistanceKm] = useState(35);
   const [accommodationProvided, setAccommodationProvided] = useState(false);
 
-  // Ethiopian Pension Controlling (POEPA Proclamation No. 1268/2022)
-  const initialPensionMode = useMemo<"STANDARD" | "OVER_60" | "OTHER_COMPANY" | "SALARY_SHEET_EXEMPT">(() => {
-    if (record.employeeAge !== null && record.employeeAge !== undefined && record.employeeAge >= 60) {
+  // Ethiopian Pension Controlling (POEPA Proclamation No. 1268/2022 + Flexible Rates)
+  const applicableRetirementAge = record.retirementAge ?? 60;
+  const isOverRetirementAge =
+    Boolean(record.isRetirementReached) ||
+    (record.employeeAge !== null &&
+      record.employeeAge !== undefined &&
+      record.employeeAge >= applicableRetirementAge);
+
+  const initialPensionMode = useMemo<
+    "STANDARD" | "OVER_60" | "OTHER_COMPANY" | "MANUAL_DISABLED"
+  >(() => {
+    if (isOverRetirementAge || record.pensionExemptReason === "OVER_60") {
       return "OVER_60";
     }
-    if (record.pensionExemptReason === "OVER_60") {
-      return "OVER_60";
-    }
-    if (record.hasOtherCompanyPension || record.pensionExemptReason === "OTHER_COMPANY_PENSION") {
+    if (
+      record.hasOtherCompanyPension ||
+      record.pensionExemptReason === "OTHER_COMPANY_PENSION"
+    ) {
       return "OTHER_COMPANY";
     }
-    if (record.isPensionExempt || record.pensionExemptReason === "SALARY_SHEET_EXEMPT" || record.deductions === 0) {
-      return "SALARY_SHEET_EXEMPT";
+    if (
+      record.isPensionExempt ||
+      record.pensionExemptReason === "MANUAL_DISABLED" ||
+      record.pensionExemptReason === "SALARY_SHEET_EXEMPT"
+    ) {
+      return "MANUAL_DISABLED";
     }
     return "STANDARD";
-  }, [record]);
+  }, [record, isOverRetirementAge]);
 
   const [pensionStatusMode, setPensionStatusMode] = useState<
-    "STANDARD" | "OVER_60" | "OTHER_COMPANY" | "SALARY_SHEET_EXEMPT"
+    "STANDARD" | "OVER_60" | "OTHER_COMPANY" | "MANUAL_DISABLED"
   >(initialPensionMode);
+  const [empPensionRate, setEmpPensionRate] = useState<number>(
+    isOverRetirementAge ? 0 : Number(record.employeePensionRate ?? 7)
+  );
+  const [orgPensionRate, setOrgPensionRate] = useState<number>(
+    isOverRetirementAge ? 0 : Number(record.employerPensionRate ?? 11)
+  );
+  const [syncEmployeeRates, setSyncEmployeeRates] = useState<boolean>(true);
 
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -383,15 +408,14 @@ export function EditPayrollRecordModal({
       : lumpSumAllowance;
 
   const previewLoan = record.loanDeduction || 0;
-  const isExemptSelected = pensionStatusMode !== "STANDARD";
-  const selectedExemptReason =
-    pensionStatusMode === "OVER_60"
-      ? "OVER_60"
-      : pensionStatusMode === "OTHER_COMPANY"
-      ? "OTHER_COMPANY_PENSION"
-      : pensionStatusMode === "SALARY_SHEET_EXEMPT"
-      ? "SALARY_SHEET_EXEMPT"
-      : null;
+  const isExemptSelected = isOverRetirementAge || pensionStatusMode !== "STANDARD";
+  const selectedExemptReason = isOverRetirementAge || pensionStatusMode === "OVER_60"
+    ? "OVER_60"
+    : pensionStatusMode === "OTHER_COMPANY"
+    ? "OTHER_COMPANY_PENSION"
+    : pensionStatusMode === "MANUAL_DISABLED"
+    ? "MANUAL_DISABLED"
+    : null;
 
   const calc = calculateUnifiedEthiopianPayroll({
     basicSalary,
@@ -406,7 +430,10 @@ export function EditPayrollRecordModal({
     pensionExemptReason: selectedExemptReason,
     hasOtherCompanyPension: pensionStatusMode === "OTHER_COMPANY",
     dateOfBirth: record.dateOfBirth,
-    salarySheetPensionZero: pensionStatusMode === "SALARY_SHEET_EXEMPT",
+    retirementAge: applicableRetirementAge,
+    salarySheetPensionZero: pensionStatusMode === "MANUAL_DISABLED",
+    employeePensionRatePercent: isExemptSelected ? 0 : empPensionRate,
+    employerPensionRatePercent: isExemptSelected ? 0 : orgPensionRate,
   });
 
   const taxableGross = calc.taxableGross;
@@ -431,7 +458,10 @@ export function EditPayrollRecordModal({
     formData.append("isPensionExempt", String(isExemptSelected));
     formData.append("pensionExemptReason", selectedExemptReason || "NONE");
     formData.append("hasOtherCompanyPension", String(pensionStatusMode === "OTHER_COMPANY"));
-    formData.append("salarySheetPensionZero", String(pensionStatusMode === "SALARY_SHEET_EXEMPT"));
+    formData.append("salarySheetPensionZero", String(pensionStatusMode === "MANUAL_DISABLED"));
+    formData.append("employeePensionRate", String(isExemptSelected ? 0 : empPensionRate));
+    formData.append("employerPensionRate", String(isExemptSelected ? 0 : orgPensionRate));
+    formData.append("syncEmployeeRates", String(syncEmployeeRates));
 
     startTransition(async () => {
       const res = await updatePayrollRecord(record.id, formData);
@@ -792,58 +822,131 @@ export function EditPayrollRecordModal({
 
                 {/* Dedicated Ethiopian Pension Contribution Controlling (POEPA Proclamation No. 1268/2022) */}
                 <div className="p-3.5 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/40 dark:bg-amber-950/20 space-y-2.5 text-xs">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span className="font-bold text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
                       <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
-                      Pension Contribution Control (POEPA Procl. 1268/2022)
+                      Flexible Pension Control (POEPA Procl. 1268/2022)
                     </span>
                     {record.employeeAge !== null && record.employeeAge !== undefined && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300">
-                        Age: {record.employeeAge} yrs {record.employeeAge >= 60 ? "• Statutory Retirement (≥60)" : ""}
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                          isOverRetirementAge
+                            ? "bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200"
+                            : "bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300"
+                        }`}
+                      >
+                        Age: {record.employeeAge} yrs{" "}
+                        {isOverRetirementAge
+                          ? `• Auto-Exempt (≥${applicableRetirementAge})`
+                          : `• Retire at ${applicableRetirementAge}`}
                       </span>
                     )}
                   </div>
 
-                  <div>
-                    <label className="block text-[10px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
-                      Pension Scheme Status for Current Salary Sheet
-                    </label>
-                    <select
-                      value={pensionStatusMode}
-                      onChange={(e) => setPensionStatusMode(e.target.value as any)}
-                      className="w-full px-2.5 py-1.5 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
-                    >
-                      <option value="STANDARD">
-                        Standard POEPA Contributor (7% Employee + 11% Employer)
-                      </option>
-                      <option value="OVER_60">
-                        Age Over 60 Years Old (Statutory Exemption • 0% + 0%)
-                      </option>
-                      <option value="OTHER_COMPANY">
-                        Employed at Multiple Companies (Pension Handled Elsewhere • 0% + 0%)
-                      </option>
-                      <option value="SALARY_SHEET_EXEMPT">
-                        No Pension Recorded on Salary Sheet (Exempt • 0% + 0%)
-                      </option>
-                    </select>
-                  </div>
+                  {isOverRetirementAge ? (
+                    <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-[11px] font-medium">
+                      <strong>Automatic Retirement Age Exemption (≥ {applicableRetirementAge} yrs):</strong> This
+                      employee has reached retirement age
+                      {record.retirementDate
+                        ? ` (${new Date(record.retirementDate).toLocaleDateString()})`
+                        : ""}
+                      . Employee and Company pension deductions are locked at <strong>0.00 ETB</strong> regardless of individual settings.
+                    </div>
+                  ) : (
+                    <>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                          Pension Scheme Status (Employee Under {applicableRetirementAge})
+                        </label>
+                        <SearchableSelect
+                          size="sm"
+                          clearable={false}
+                          allowCustom={false}
+                          value={pensionStatusMode}
+                          onChange={(val) =>
+                            setPensionStatusMode((val || "STANDARD") as any)
+                          }
+                          options={[
+                            {
+                              value: "STANDARD",
+                              label: `Enabled • Custom/Standard Rates (${empPensionRate}% Employee + ${orgPensionRate}% Company)`,
+                            },
+                            {
+                              value: "MANUAL_DISABLED",
+                              label: "Disabled for This Employee (Exempt • 0% + 0%)",
+                            },
+                            {
+                              value: "OTHER_COMPANY",
+                              label: "Pension Handled at Another Company (Exempt • 0% + 0%)",
+                            },
+                          ]}
+                        />
+                      </div>
+
+                      {pensionStatusMode === "STANDARD" && (
+                        <div className="grid grid-cols-2 gap-2.5 pt-1">
+                          <div>
+                            <label className="block text-[10px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                              Employee Contribution Rate (%)
+                            </label>
+                            <input
+                              type="number"
+                              step="0.5"
+                              min="0"
+                              max="30"
+                              value={empPensionRate}
+                              onChange={(e) =>
+                                setEmpPensionRate(
+                                  Math.max(0, Math.min(30, parseFloat(e.target.value) || 0))
+                                )
+                              }
+                              className="w-full px-2.5 py-1.5 text-xs font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                              Company Contribution Rate (%)
+                            </label>
+                            <input
+                              type="number"
+                              step="0.5"
+                              min="0"
+                              max="30"
+                              value={orgPensionRate}
+                              onChange={(e) =>
+                                setOrgPensionRate(
+                                  Math.max(0, Math.min(30, parseFloat(e.target.value) || 0))
+                                )
+                              }
+                              className="w-full px-2.5 py-1.5 text-xs font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      <label className="flex items-center gap-2 text-[11px] text-gray-600 dark:text-gray-300 cursor-pointer pt-0.5">
+                        <input
+                          type="checkbox"
+                          checked={syncEmployeeRates}
+                          onChange={(e) => setSyncEmployeeRates(e.target.checked)}
+                          className="rounded border-gray-300 text-amber-600 focus:ring-amber-500"
+                        />
+                        <span>Save these pension settings to Employee Master Profile for future months</span>
+                      </label>
+                    </>
+                  )}
 
                   <div className="text-[11px] p-2.5 rounded-lg bg-white/80 dark:bg-slate-900/80 border border-amber-200/60 dark:border-amber-900/40 leading-relaxed">
-                    {pensionStatusMode === "STANDARD" ? (
+                    {!calc.isPensionExempt ? (
                       <span className="text-gray-700 dark:text-gray-300">
-                        Active POEPA contributor: <strong>7% Employee</strong> ({calc.employeePension7.toFixed(2)} ETB) deducted from basic salary, <strong>11% Employer</strong> ({calc.employerPension11.toFixed(2)} ETB) company contribution.
-                      </span>
-                    ) : pensionStatusMode === "OVER_60" ? (
-                      <span className="text-amber-800 dark:text-amber-300 font-medium">
-                        <strong>Rule 1 (Age &gt; 60):</strong> Employee has reached statutory retirement age (60 years). Both Employee Pension and Pension From Company are automatically set to <strong>0.00 ETB</strong>.
-                      </span>
-                    ) : pensionStatusMode === "OTHER_COMPANY" ? (
-                      <span className="text-amber-800 dark:text-amber-300 font-medium">
-                        <strong>Rule 3 (2+ Companies):</strong> Employee receives salary from another company where pension is handled. Current company salary sheet sets both Employee and Company Pension to <strong>0.00 ETB</strong>.
+                        Active pension: <strong>{calc.employeePensionRatePercent}% Employee</strong> (
+                        {calc.employeePension7.toFixed(2)} ETB) deducted from basic salary,{" "}
+                        <strong>{calc.employerPensionRatePercent}% Company</strong> (
+                        {calc.employerPension11.toFixed(2)} ETB) contribution.
                       </span>
                     ) : (
                       <span className="text-amber-800 dark:text-amber-300 font-medium">
-                        <strong>Rule 2 (Salary Sheet Status):</strong> No pension contribution is recorded on salary sheet. Both Employee Pension and Pension From Company remain <strong>0.00 ETB</strong>.
+                        Pension Exempt ({calc.pensionExemptReason || "EXEMPT"}): Both Employee and Company pension contributions are set to <strong>0.00 ETB</strong>.
                       </span>
                     )}
                   </div>
@@ -878,13 +981,13 @@ export function EditPayrollRecordModal({
                     <span className="font-mono text-rose-600 font-bold">-{previewTax.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Pension (7% POEPA):</span>
+                    <span>Employee Pension ({calc.isPensionExempt ? 0 : calc.employeePensionRatePercent}%):</span>
                     <span className="font-mono text-amber-600 font-bold">
                       {calc.isPensionExempt ? "0.00 (Exempt)" : `-${previewEmpPension.toFixed(2)}`}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Employer Pension (11%):</span>
+                    <span>Company Pension ({calc.isPensionExempt ? 0 : calc.employerPensionRatePercent}%):</span>
                     <span className="font-mono text-blue-600 font-medium">
                       {calc.isPensionExempt ? "0.00 (Exempt)" : `+${previewEmployerPension.toFixed(2)}`}
                     </span>

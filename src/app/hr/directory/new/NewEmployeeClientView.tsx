@@ -171,6 +171,10 @@ export function NewEmployeeClientView({
 
   const [tinNumber, setTinNumber] = useState("");
   const [pensionId, setPensionId] = useState("");
+  const [pensionEnabled, setPensionEnabled] = useState(true);
+  const [employeePensionRate, setEmployeePensionRate] = useState<number>(7);
+  const [employerPensionRate, setEmployerPensionRate] = useState<number>(11);
+  const [retirementAge, setRetirementAge] = useState<number>(60);
   const [bankName, setBankName] = useState("Commercial Bank of Ethiopia (CBE)");
   const [bankAccount, setBankAccount] = useState("");
   const [emergencyContact, setEmergencyContact] = useState("");
@@ -332,9 +336,22 @@ export function NewEmployeeClientView({
     // Gross Salary
     const grossSalary = basic + transport + site + resp;
 
-    // Pension: 7% on basic salary only
-    const employeePension = Math.round(basic * 0.07 * 100) / 100;
-    const employerPension = Math.round(basic * 0.11 * 100) / 100;
+    // Retirement age & flexible pension rate calculation
+    const birthDate = dateOfBirth ? new Date(dateOfBirth) : null;
+    let ageYears: number | null = null;
+    if (birthDate && !Number.isNaN(birthDate.getTime())) {
+      const now = new Date();
+      ageYears = now.getFullYear() - birthDate.getFullYear();
+      const m = now.getMonth() - birthDate.getMonth();
+      if (m < 0 || (m === 0 && now.getDate() < birthDate.getDate())) ageYears--;
+    }
+    const isOverRetirement = ageYears !== null && ageYears >= retirementAge;
+    const isPensionExempt = isOverRetirement || !pensionEnabled;
+    const empRate = isPensionExempt ? 0 : employeePensionRate;
+    const orgRate = isPensionExempt ? 0 : employerPensionRate;
+
+    const employeePension = Math.round(basic * (empRate / 100) * 100) / 100;
+    const employerPension = Math.round(basic * (orgRate / 100) * 100) / 100;
 
     // Taxable Income = Basic + Taxable Allowances
     const taxableIncome = basic + taxableAllowances;
@@ -387,7 +404,17 @@ export function NewEmployeeClientView({
       totalDeductions,
       netSalary,
     };
-  }, [basicSalary, transportAllowance, siteAllowance, responsibilityAllowance]);
+  }, [
+    basicSalary,
+    transportAllowance,
+    siteAllowance,
+    responsibilityAllowance,
+    dateOfBirth,
+    retirementAge,
+    pensionEnabled,
+    employeePensionRate,
+    employerPensionRate,
+  ]);
 
   // Form Submission
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -418,6 +445,11 @@ export function NewEmployeeClientView({
     formData.append("basicSalary", String(basicSalary));
     formData.append("tinNumber", tinNumber.trim());
     formData.append("pensionId", pensionId.trim());
+    formData.append("isPensionExempt", String(!pensionEnabled));
+    formData.append("pensionExemptReason", !pensionEnabled ? "MANUAL_DISABLED" : "");
+    formData.append("employeePensionRate", String(pensionEnabled ? employeePensionRate : 0));
+    formData.append("employerPensionRate", String(pensionEnabled ? employerPensionRate : 0));
+    formData.append("retirementAge", String(retirementAge));
     formData.append("bankAccount", bankAccount ? `${bankName} - ${bankAccount}` : "");
     formData.append("emergencyContact", emergencyContact.trim() ? `${emergencyContact.trim()} (${phone})` : phone);
     formData.append("educationLevel", educationLevel);
@@ -1187,6 +1219,90 @@ export function NewEmployeeClientView({
                 placeholder="e.g. Aster Bekele (Spouse) - 0911-334455"
                 className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-amber-500"
               />
+            </div>
+          </div>
+
+          <div className="p-4 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/40 dark:bg-amber-950/20 space-y-3">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <span className="text-xs font-bold text-amber-900 dark:text-amber-300 uppercase tracking-wider">
+                Flexible Pension &amp; Retirement Eligibility Setup
+              </span>
+              <span className="text-[11px] font-mono text-gray-600 dark:text-gray-300">
+                Employees aged ≥ {retirementAge} are automatically exempted from pension deductions
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                  Pension Deduction Status
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setPensionEnabled((v) => !v)}
+                  className={`w-full px-3 py-2 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                    pensionEnabled
+                      ? "bg-emerald-50 border-emerald-300 text-emerald-700 dark:bg-emerald-950/50 dark:border-emerald-800 dark:text-emerald-300"
+                      : "bg-slate-100 border-slate-300 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300"
+                  }`}
+                >
+                  {pensionEnabled ? "Enabled (Active)" : "Disabled (0% Exempt)"}
+                </button>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                  Employee Pension Rate (%)
+                </label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  max="30"
+                  value={pensionEnabled ? employeePensionRate : 0}
+                  onChange={(e) =>
+                    setEmployeePensionRate(
+                      Math.max(0, Math.min(30, parseFloat(e.target.value) || 0))
+                    )
+                  }
+                  disabled={!pensionEnabled}
+                  className="w-full px-3 py-2 text-xs font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white disabled:opacity-50"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                  Company Pension Rate (%)
+                </label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  max="30"
+                  value={pensionEnabled ? employerPensionRate : 0}
+                  onChange={(e) =>
+                    setEmployerPensionRate(
+                      Math.max(0, Math.min(30, parseFloat(e.target.value) || 0))
+                    )
+                  }
+                  disabled={!pensionEnabled}
+                  className="w-full px-3 py-2 text-xs font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white disabled:opacity-50"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                  Retirement Age Threshold
+                </label>
+                <input
+                  type="number"
+                  min="50"
+                  max="75"
+                  value={retirementAge}
+                  onChange={(e) =>
+                    setRetirementAge(
+                      Math.max(50, Math.min(75, parseInt(e.target.value, 10) || 60))
+                    )
+                  }
+                  className="w-full px-3 py-2 text-xs font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                />
+              </div>
             </div>
           </div>
         </div>

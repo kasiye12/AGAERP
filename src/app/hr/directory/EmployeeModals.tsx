@@ -31,6 +31,7 @@ import {
 import { EthiopianDatePicker } from "@/components/common/EthiopianDatePicker";
 import { SearchableSelect } from "@/components/common/SearchableSelect";
 import { EmployeePhotoUploader } from "@/components/hr/EmployeePhotoUploader";
+import { calculateRetirementInfo } from "@/lib/ethiopianPayrollTax";
 
 export interface EmployeeModalData {
   id: string;
@@ -59,6 +60,17 @@ export interface EmployeeModalData {
   fieldOfStudy: string | null;
   emergencyContact: string | null;
   status: string;
+  isPensionExempt?: boolean;
+  pensionExemptReason?: string | null;
+  hasOtherCompanyPension?: boolean;
+  employeePensionRate?: number;
+  employerPensionRate?: number;
+  retirementAge?: number;
+  currentAge?: number | null;
+  retirementDate?: string | null;
+  daysUntilRetirement?: number | null;
+  isRetirementReached?: boolean;
+  isApproachingRetirement?: boolean;
 }
 
 export const CANONICAL_DIVISIONS = [
@@ -538,6 +550,24 @@ export function EditEmployeeModal({ employee }: { employee: EmployeeModalData })
   const [selectedStatus, setSelectedStatus] = useState<string>(employee.status || "ACTIVE");
   const [selectedGrade, setSelectedGrade] = useState<string>(employee.grade || "GRADE-VII");
   const [selectedScale, setSelectedScale] = useState<string>(employee.scale || "Step 1");
+  const [dobInput, setDobInput] = useState<string>(
+    employee.dateOfBirth ? employee.dateOfBirth.split("T")[0] : ""
+  );
+  const [retirementAgeInput, setRetirementAgeInput] = useState<number>(
+    employee.retirementAge ?? 60
+  );
+  const [pensionEnabled, setPensionEnabled] = useState<boolean>(
+    !employee.isPensionExempt
+  );
+  const [empPensionRateInput, setEmpPensionRateInput] = useState<number>(
+    employee.employeePensionRate ?? 7
+  );
+  const [orgPensionRateInput, setOrgPensionRateInput] = useState<number>(
+    employee.employerPensionRate ?? 11
+  );
+  const [otherCompanyPension, setOtherCompanyPension] = useState<boolean>(
+    Boolean(employee.hasOtherCompanyPension)
+  );
   const router = useRouter();
 
   // Synchronize state when modal opens
@@ -549,9 +579,22 @@ export function EditEmployeeModal({ employee }: { employee: EmployeeModalData })
       setSelectedStatus(employee.status || "ACTIVE");
       setSelectedGrade(employee.grade || "GRADE-VII");
       setSelectedScale(employee.scale || "Step 1");
+      setDobInput(employee.dateOfBirth ? employee.dateOfBirth.split("T")[0] : "");
+      setRetirementAgeInput(employee.retirementAge ?? 60);
+      setPensionEnabled(!employee.isPensionExempt);
+      setEmpPensionRateInput(employee.employeePensionRate ?? 7);
+      setOrgPensionRateInput(employee.employerPensionRate ?? 11);
+      setOtherCompanyPension(Boolean(employee.hasOtherCompanyPension));
       setError(null);
     }
   }, [isOpen, employee]);
+
+  const retirementInfo = useMemo(
+    () => calculateRetirementInfo(dobInput || null, retirementAgeInput || 60),
+    [dobInput, retirementAgeInput]
+  );
+  const isOverRetirementAge = retirementInfo.isRetirementReached;
+  const effectivePensionExempt = isOverRetirementAge || !pensionEnabled || otherCompanyPension;
 
   const availableDepts = useMemo(() => {
     const matched = CANONICAL_DEPARTMENTS.filter((d) => d.division === selectedDivision);
@@ -706,7 +749,8 @@ export function EditEmployeeModal({ employee }: { employee: EmployeeModalData })
                     <input
                       type="date"
                       name="dateOfBirth"
-                      defaultValue={employee.dateOfBirth ? employee.dateOfBirth.split("T")[0] : ""}
+                      value={dobInput}
+                      onChange={(e) => setDobInput(e.target.value)}
                       className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-mono"
                     />
                   </div>
@@ -957,6 +1001,162 @@ export function EditEmployeeModal({ employee }: { employee: EmployeeModalData })
                       className="w-full px-3 py-2 text-xs font-mono font-bold border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
                     />
                   </div>
+                </div>
+
+                {/* Flexible Pension & Retirement Configuration */}
+                <div className="mt-3 p-3.5 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/40 dark:bg-amber-950/20 space-y-2.5">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <span className="text-[11px] font-bold text-amber-900 dark:text-amber-300 uppercase tracking-wider">
+                      Flexible Pension &amp; Retirement Eligibility Configuration
+                    </span>
+                    {retirementInfo.currentAge !== null && (
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                          isOverRetirementAge
+                            ? "bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-200"
+                            : retirementInfo.isApproachingRetirement
+                            ? "bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200"
+                            : "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200"
+                        }`}
+                      >
+                        Age: {retirementInfo.currentAge} yrs
+                        {retirementInfo.retirementDate
+                          ? ` • Retires: ${retirementInfo.retirementDate.split("T")[0]}`
+                          : ""}
+                      </span>
+                    )}
+                  </div>
+
+                  <input
+                    type="hidden"
+                    name="isPensionExempt"
+                    value={String(effectivePensionExempt)}
+                  />
+                  <input
+                    type="hidden"
+                    name="hasOtherCompanyPension"
+                    value={String(otherCompanyPension)}
+                  />
+                  <input
+                    type="hidden"
+                    name="pensionExemptReason"
+                    value={
+                      isOverRetirementAge
+                        ? "OVER_60"
+                        : otherCompanyPension
+                        ? "OTHER_COMPANY_PENSION"
+                        : !pensionEnabled
+                        ? "MANUAL_DISABLED"
+                        : ""
+                    }
+                  />
+
+                  {isOverRetirementAge ? (
+                    <div className="space-y-1.5">
+                      <input type="hidden" name="employeePensionRate" value="0" />
+                      <input type="hidden" name="employerPensionRate" value="0" />
+                      <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-[11px] text-rose-800 dark:text-rose-200 font-medium">
+                        <strong>Automatic Retirement Exemption Active (Age ≥ {retirementAgeInput}):</strong>{" "}
+                        Employees reaching retirement age are automatically excluded from pension deductions (0% Employee / 0% Company) regardless of individual settings.
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                      <div>
+                        <label className="block text-[10px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                          Pension Deduction
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setPensionEnabled((v) => !v)}
+                          className={`w-full px-2.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                            pensionEnabled && !otherCompanyPension
+                              ? "bg-emerald-50 border-emerald-300 text-emerald-700 dark:bg-emerald-950/50 dark:border-emerald-800 dark:text-emerald-300"
+                              : "bg-slate-100 border-slate-300 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300"
+                          }`}
+                        >
+                          {pensionEnabled && !otherCompanyPension ? "Enabled" : "Disabled (0%)"}
+                        </button>
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                          Employee Rate (%)
+                        </label>
+                        <input
+                          type="number"
+                          name="employeePensionRate"
+                          step="0.5"
+                          min="0"
+                          max="30"
+                          value={effectivePensionExempt ? 0 : empPensionRateInput}
+                          onChange={(e) =>
+                            setEmpPensionRateInput(
+                              Math.max(0, Math.min(30, parseFloat(e.target.value) || 0))
+                            )
+                          }
+                          disabled={effectivePensionExempt}
+                          className="w-full px-2.5 py-2 text-xs font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white disabled:opacity-50"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                          Company Rate (%)
+                        </label>
+                        <input
+                          type="number"
+                          name="employerPensionRate"
+                          step="0.5"
+                          min="0"
+                          max="30"
+                          value={effectivePensionExempt ? 0 : orgPensionRateInput}
+                          onChange={(e) =>
+                            setOrgPensionRateInput(
+                              Math.max(0, Math.min(30, parseFloat(e.target.value) || 0))
+                            )
+                          }
+                          disabled={effectivePensionExempt}
+                          className="w-full px-2.5 py-2 text-xs font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white disabled:opacity-50"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                          Retirement Age
+                        </label>
+                        <input
+                          type="number"
+                          name="retirementAge"
+                          min="50"
+                          max="75"
+                          value={retirementAgeInput}
+                          onChange={(e) =>
+                            setRetirementAgeInput(
+                              Math.max(50, Math.min(75, parseInt(e.target.value, 10) || 60))
+                            )
+                          }
+                          className="w-full px-2.5 py-2 text-xs font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {isOverRetirementAge && (
+                    <input type="hidden" name="retirementAge" value={String(retirementAgeInput)} />
+                  )}
+
+                  {!isOverRetirementAge && (
+                    <label className="flex items-center gap-2 text-[11px] text-gray-600 dark:text-gray-300 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={otherCompanyPension}
+                        onChange={(e) => setOtherCompanyPension(e.target.checked)}
+                        className="rounded border-gray-300 text-amber-600 focus:ring-amber-500"
+                      />
+                      <span>Pension handled at another employer (exempt both Employee &amp; Company)</span>
+                    </label>
+                  )}
                 </div>
               </div>
 

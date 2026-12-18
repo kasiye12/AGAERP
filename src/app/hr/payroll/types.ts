@@ -33,6 +33,13 @@ export interface SerializedPayrollRecord {
   employeeAge?: number | null;
   dateOfBirth?: string | null;
   hasOtherCompanyPension?: boolean;
+  employeePensionRate?: number;
+  employerPensionRate?: number;
+  retirementAge?: number;
+  retirementDate?: string | null;
+  daysUntilRetirement?: number | null;
+  isRetirementReached?: boolean;
+  isApproachingRetirement?: boolean;
   pendingTimesheet?: {
     timesheetId: string;
     timesheetNo: string;
@@ -98,6 +105,24 @@ export interface PayrollProjectOption {
   name: string;
   code: string;
   location?: string | null;
+}
+
+export interface PayrollRetirementAlert {
+  employeeId: string;
+  employeeCode: string;
+  employeeName: string;
+  department: string;
+  position: string;
+  currentAge: number | null;
+  retirementAge: number;
+  retirementDate: string | null;
+  daysUntilRetirement: number | null;
+  isRetirementReached: boolean;
+  isApproachingRetirement: boolean;
+  alertTier: "REACHED" | "URGENT" | "WARNING" | "UPCOMING" | "NONE" | "NO_DOB";
+  isPensionExempt: boolean;
+  employeePensionRate: number;
+  employerPensionRate: number;
 }
 
 export interface PayrollActiveEmployeeOption {

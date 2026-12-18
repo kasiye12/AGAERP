@@ -215,16 +215,33 @@ export type PensionExemptionReason =
   | "OVER_60"
   | "OTHER_COMPANY_PENSION"
   | "SALARY_SHEET_EXEMPT"
+  | "MANUAL_DISABLED"
   | "FOREIGN_NATIONAL"
   | "NONE";
 
+export interface RetirementEligibilityInfo {
+  dateOfBirth: string | null;
+  retirementAge: number;
+  currentAge: number | null;
+  retirementDate: string | null; // ISO YYYY-MM-DD
+  daysUntilRetirement: number | null;
+  isRetirementReached: boolean;
+  isApproachingRetirement: boolean;
+  alertTier: "REACHED" | "URGENT" | "WARNING" | "UPCOMING" | "NONE" | "NO_DOB";
+}
+
 export interface PensionApplicabilityInput {
   dateOfBirth?: Date | string | null;
+  retirementAge?: number;
   isPensionExempt?: boolean;
   pensionExemptReason?: string | null;
   hasOtherCompanyPension?: boolean;
   salarySheetPensionZero?: boolean;
   forcePensionZero?: boolean;
+  /** Configured employee pension percentage (0 - 30, e.g. 7 for 7%) */
+  employeePensionRatePercent?: number | null;
+  /** Configured employer/company pension percentage (0 - 30, e.g. 11 for 11%) */
+  employerPensionRatePercent?: number | null;
   asOfDate?: Date | string;
 }
 
@@ -232,9 +249,12 @@ export interface PensionApplicabilityResult {
   isExempt: boolean;
   reason: PensionExemptionReason;
   age: number | null;
+  retirementAge: number;
   isOver60: boolean;
-  employeePensionRate: number; // 0 or 0.07
-  employerPensionRate: number; // 0 or 0.11
+  employeePensionRate: number; // e.g. 0 or 0.07
+  employerPensionRate: number; // e.g. 0 or 0.11
+  employeePensionRatePercent: number; // e.g. 0 or 7
+  employerPensionRatePercent: number; // e.g. 0 or 11
   complianceNote: string;
 }
 
@@ -259,31 +279,117 @@ export function calculateEmployeeAge(
 }
 
 /**
- * Evaluates whether an employee is exempt from pension contributions under Ethiopian rules:
- * 1. Employees over 60 years old are statutory exempt (0% Employee + 0% Company).
- * 2. Employees under 60 with no pension recorded on salary sheet remain zero (0% + 0%).
- * 3. Employees with multi-company employment where pension is already handled by another employer (0% + 0%).
+ * Computes retirement eligibility date and alert tier from Date of Birth & retirement age (default 60).
+ */
+export function calculateRetirementInfo(
+  dateOfBirth: Date | string | null | undefined,
+  retirementAge: number = 60,
+  asOfDate: Date | string = new Date(),
+  approachingWindowDays: number = 180
+): RetirementEligibilityInfo {
+  const safeRetAge = Math.min(75, Math.max(50, Math.round(Number(retirementAge) || 60)));
+  if (!dateOfBirth) {
+    return {
+      dateOfBirth: null,
+      retirementAge: safeRetAge,
+      currentAge: null,
+      retirementDate: null,
+      daysUntilRetirement: null,
+      isRetirementReached: false,
+      isApproachingRetirement: false,
+      alertTier: "NO_DOB",
+    };
+  }
+
+  const birth = new Date(dateOfBirth);
+  const ref = new Date(asOfDate);
+  if (isNaN(birth.getTime()) || isNaN(ref.getTime())) {
+    return {
+      dateOfBirth: null,
+      retirementAge: safeRetAge,
+      currentAge: null,
+      retirementDate: null,
+      daysUntilRetirement: null,
+      isRetirementReached: false,
+      isApproachingRetirement: false,
+      alertTier: "NO_DOB",
+    };
+  }
+
+  const targetYear = birth.getUTCFullYear() + safeRetAge;
+  const targetMonth = birth.getUTCMonth();
+  const targetDay = birth.getUTCDate();
+  const retDate = new Date(Date.UTC(targetYear, targetMonth, targetDay));
+  // Guard leap-day Feb 29 overflow
+  if (retDate.getUTCMonth() !== targetMonth) {
+    retDate.setUTCDate(0);
+  }
+
+  const currentAge = calculateEmployeeAge(birth, ref);
+  const refMid = Date.UTC(ref.getFullYear(), ref.getMonth(), ref.getDate());
+  const retMid = Date.UTC(retDate.getUTCFullYear(), retDate.getUTCMonth(), retDate.getUTCDate());
+  const daysUntilRetirement = Math.ceil((retMid - refMid) / 86400000);
+  const isRetirementReached =
+    (currentAge !== null && currentAge >= safeRetAge) || daysUntilRetirement <= 0;
+  const isApproachingRetirement =
+    !isRetirementReached && daysUntilRetirement > 0 && daysUntilRetirement <= approachingWindowDays;
+
+  let alertTier: RetirementEligibilityInfo["alertTier"] = "NONE";
+  if (isRetirementReached) alertTier = "REACHED";
+  else if (daysUntilRetirement <= 30) alertTier = "URGENT";
+  else if (daysUntilRetirement <= 90) alertTier = "WARNING";
+  else if (isApproachingRetirement) alertTier = "UPCOMING";
+
+  return {
+    dateOfBirth: birth.toISOString().split("T")[0],
+    retirementAge: safeRetAge,
+    currentAge,
+    retirementDate: retDate.toISOString().split("T")[0],
+    daysUntilRetirement,
+    isRetirementReached,
+    isApproachingRetirement,
+    alertTier,
+  };
+}
+
+function clampRatePercent(val: number | null | undefined, fallback: number): number {
+  if (val === null || val === undefined || val === ("" as any)) return fallback;
+  const num = Number(val);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.round(Math.min(30, Math.max(0, num)) * 100) / 100;
+}
+
+/**
+ * Evaluates pension applicability & rates:
+ * 1. Employees aged >= retirementAge (60+) are AUTOMATICALLY exempted (0% + 0%) regardless of individual settings.
+ * 2. Multi-company / foreign national exemptions yield 0% + 0%.
+ * 3. Under 60: Authorized users can enable/disable pension deductions (`isPensionExempt`) AND configure
+ *    separate Employee % and Company % contribution rates (defaulting to 7% and 11%).
  */
 export function evaluatePensionApplicability(
   input: PensionApplicabilityInput
 ): PensionApplicabilityResult {
+  const retirementAge = Math.min(75, Math.max(50, Math.round(Number(input.retirementAge) || 60)));
   const age = calculateEmployeeAge(input.dateOfBirth, input.asOfDate);
-  const isOver60 = age !== null && age >= 60;
+  const isOver60 = (age !== null && age >= retirementAge) || input.pensionExemptReason === "OVER_60";
 
-  // Rule 1: Employees over 60 years old are statutory exempt
-  if (isOver60 || input.pensionExemptReason === "OVER_60") {
+  // Rule 1: Employees aged 60+ (or reached retirement age) are ALWAYS automatically exempted
+  if (isOver60) {
     return {
       isExempt: true,
       reason: "OVER_60",
       age,
+      retirementAge,
       isOver60: true,
       employeePensionRate: 0,
       employerPensionRate: 0,
-      complianceNote: `Statutory Exemption (POEPA Proclamation No. 1268/2022): Employee age (${age !== null ? `${age} yrs` : ">60"}) has reached the statutory retirement age. Both Employee Pension and Pension From Company are zero (0 ETB).`,
+      employeePensionRatePercent: 0,
+      employerPensionRatePercent: 0,
+      complianceNote: `Automatic Retirement Exemption (Age ${age !== null ? `${age}` : `>= ${retirementAge}`} >= ${retirementAge}): Employee and Employer pension contributions are locked to 0%.`,
     };
   }
 
-  // Rule 3: Employees working for multiple companies where pension is handled elsewhere
+  // Rule 2: Multi-company primary employer coverage
   if (
     input.hasOtherCompanyPension ||
     input.pensionExemptReason === "OTHER_COMPANY_PENSION"
@@ -292,56 +398,74 @@ export function evaluatePensionApplicability(
       isExempt: true,
       reason: "OTHER_COMPANY_PENSION",
       age,
+      retirementAge,
       isOver60: false,
       employeePensionRate: 0,
       employerPensionRate: 0,
+      employeePensionRatePercent: 0,
+      employerPensionRatePercent: 0,
       complianceNote:
-        "Multi-Company Employment: Pension contributions are remitted by another primary employer; contributions for this company's salary sheet are set to zero (0 ETB).",
+        "Multi-Company Employment: Pension contributions are remitted by another primary employer (0% + 0%).",
     };
   }
 
-  // Rule 2: Employees under 60 with no pension contribution recorded on salary sheet / marked exempt
-  if (
-    input.isPensionExempt ||
-    input.salarySheetPensionZero ||
-    input.forcePensionZero ||
-    input.pensionExemptReason === "SALARY_SHEET_EXEMPT"
-  ) {
-    return {
-      isExempt: true,
-      reason: "SALARY_SHEET_EXEMPT",
-      age,
-      isOver60: false,
-      employeePensionRate: 0,
-      employerPensionRate: 0,
-      complianceNote:
-        "Salary Sheet Status: Employee has no pension contribution recorded on salary sheet; both Employee Pension and Pension From Company remain zero (0 ETB).",
-    };
-  }
-
-  // Foreign nationals or explicit non-qualifying
+  // Rule 3: Foreign national exemption
   if (input.pensionExemptReason === "FOREIGN_NATIONAL") {
     return {
       isExempt: true,
       reason: "FOREIGN_NATIONAL",
       age,
+      retirementAge,
       isOver60: false,
       employeePensionRate: 0,
       employerPensionRate: 0,
-      complianceNote: "Expatriate Employee: Exempt from local POEPA pension scheme.",
+      employeePensionRatePercent: 0,
+      employerPensionRatePercent: 0,
+      complianceNote: "Expatriate Employee: Exempt from local POEPA pension scheme (0% + 0%).",
     };
   }
 
-  // Default: Qualifying active employee under 60 with pension applicable
+  // Rule 4: Under 60 — Optional enable/disable + separate employee/employer rate configuration
+  const empPct = clampRatePercent(input.employeePensionRatePercent, 7);
+  const orgPct = clampRatePercent(input.employerPensionRatePercent, 11);
+
+  if (
+    input.isPensionExempt ||
+    input.salarySheetPensionZero ||
+    input.forcePensionZero ||
+    input.pensionExemptReason === "SALARY_SHEET_EXEMPT" ||
+    input.pensionExemptReason === "MANUAL_DISABLED"
+  ) {
+    const reason: PensionExemptionReason =
+      input.pensionExemptReason === "SALARY_SHEET_EXEMPT"
+        ? "SALARY_SHEET_EXEMPT"
+        : "MANUAL_DISABLED";
+    return {
+      isExempt: true,
+      reason,
+      age,
+      retirementAge,
+      isOver60: false,
+      employeePensionRate: 0,
+      employerPensionRate: 0,
+      employeePensionRatePercent: 0,
+      employerPensionRatePercent: 0,
+      complianceNote:
+        "Pension Deductions Disabled: Authorized under-60 opt-out / salary sheet exemption active (0% + 0%).",
+    };
+  }
+
   return {
-    isExempt: false,
+    isExempt: empPct === 0 && orgPct === 0,
     reason: "NONE",
     age,
+    retirementAge,
     isOver60: false,
-    employeePensionRate: 0.07,
-    employerPensionRate: 0.11,
-    complianceNote:
-      "Active POEPA Contributor: Mandatory 7% Employee Pension and 11% Employer Pension contributions apply to basic salary.",
+    employeePensionRate: empPct / 100,
+    employerPensionRate: orgPct / 100,
+    employeePensionRatePercent: empPct,
+    employerPensionRatePercent: orgPct,
+    complianceNote: `Configured POEPA Pension Rates: ${empPct}% Employee deduction + ${orgPct}% Company contribution applied to basic salary.`,
   };
 }
 
@@ -358,11 +482,14 @@ export interface UnifiedPayrollCalcInput {
 
   // Pension Controlling Inputs
   dateOfBirth?: Date | string | null;
+  retirementAge?: number;
   isPensionExempt?: boolean;
   pensionExemptReason?: string | null;
   hasOtherCompanyPension?: boolean;
   salarySheetPensionZero?: boolean;
   forcePensionZero?: boolean;
+  employeePensionRatePercent?: number | null;
+  employerPensionRatePercent?: number | null;
   asOfDate?: Date | string;
 }
 
@@ -380,6 +507,8 @@ export interface UnifiedPayrollCalcResult {
   incomeTax: number;
   employeePension7: number;
   employerPension11: number;
+  employeePensionRatePercent: number;
+  employerPensionRatePercent: number;
   isPensionExempt: boolean;
   pensionExemptReason: PensionExemptionReason;
   employeeAge: number | null;
@@ -418,14 +547,17 @@ export function calculateUnifiedEthiopianPayroll(
     controlMode: input.perDiemControlMode,
   });
 
-  // Evaluate Pension Applicability (Rules 1, 2, and 3)
+  // Evaluate Pension Applicability (Age >= 60 auto-exempt, under-60 opt-out, separate configurable rates)
   const pensionEvaluation = evaluatePensionApplicability({
     dateOfBirth: input.dateOfBirth,
+    retirementAge: input.retirementAge,
     isPensionExempt: input.isPensionExempt,
     pensionExemptReason: input.pensionExemptReason,
     hasOtherCompanyPension: input.hasOtherCompanyPension,
     salarySheetPensionZero: input.salarySheetPensionZero,
     forcePensionZero: input.forcePensionZero,
+    employeePensionRatePercent: input.employeePensionRatePercent,
+    employerPensionRatePercent: input.employerPensionRatePercent,
     asOfDate: input.asOfDate,
   });
 
@@ -451,13 +583,11 @@ export function calculateUnifiedEthiopianPayroll(
     computeEthiopianIncomeTaxSync(taxableGross, input.scale || "CURRENT_2023")
   );
 
-  // Pension calculation: If exempt (Over 60, Multi-company, or Salary Sheet exempt), both are 0
-  const employeePension7 = pensionEvaluation.isExempt
-    ? 0
-    : Math.round(basicSalary * 0.07 * 100) / 100;
-  const employerPension11 = pensionEvaluation.isExempt
-    ? 0
-    : Math.round(basicSalary * 0.11 * 100) / 100;
+  // Pension calculation from evaluated separate rates (automatically 0% if Age >= 60 or exempted)
+  const employeePension7 =
+    Math.round(basicSalary * pensionEvaluation.employeePensionRate * 100) / 100;
+  const employerPension11 =
+    Math.round(basicSalary * pensionEvaluation.employerPensionRate * 100) / 100;
 
   const totalStatutoryDeductions =
     Math.round((employeePension7 + loanDeduction) * 100) / 100;
@@ -479,6 +609,8 @@ export function calculateUnifiedEthiopianPayroll(
     incomeTax,
     employeePension7,
     employerPension11,
+    employeePensionRatePercent: pensionEvaluation.employeePensionRatePercent,
+    employerPensionRatePercent: pensionEvaluation.employerPensionRatePercent,
     isPensionExempt: pensionEvaluation.isExempt,
     pensionExemptReason: pensionEvaluation.reason,
     employeeAge: pensionEvaluation.age,

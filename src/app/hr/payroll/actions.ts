@@ -212,13 +212,15 @@ export async function generateMonthlyPayroll(
         0
       );
 
-      const isExistingPensionZero = existingRec && (
-        existingRec.isPensionExempt ||
-        (existingRec.employeePension !== null && Number(existingRec.employeePension) === 0)
-      );
+      // Evaluate configured rates & age-based automatic exemption
+      const configuredEmpRate = emp.employeePensionRate !== null && emp.employeePensionRate !== undefined
+        ? Number(emp.employeePensionRate)
+        : 7;
+      const configuredOrgRate = emp.employerPensionRate !== null && emp.employerPensionRate !== undefined
+        ? Number(emp.employerPensionRate)
+        : 11;
+      const retirementAge = emp.retirementAge || 60;
 
-      // 7% Employee Pension & Non-Taxable Per Diem (Proc. 1268/2022 & Reg. 410/2017)
-      // Pension Rules: >60 yrs exempt (0% + 0%), Multi-company exempt (0% + 0%), Salary sheet exempt (0% + 0%)
       const calc = calculateUnifiedEthiopianPayroll({
         basicSalary: basic,
         allowances: allowance,
@@ -227,10 +229,12 @@ export async function generateMonthlyPayroll(
         perDiemControlMode,
         loanDeduction: totalLoanDeduction,
         dateOfBirth: emp.dateOfBirth,
-        isPensionExempt: emp.isPensionExempt || Boolean(isExistingPensionZero),
-        pensionExemptReason: emp.pensionExemptReason || existingRec?.pensionExemptReason,
+        retirementAge,
+        isPensionExempt: emp.isPensionExempt,
+        pensionExemptReason: emp.pensionExemptReason,
         hasOtherCompanyPension: emp.hasOtherCompanyPension,
-        salarySheetPensionZero: Boolean(isExistingPensionZero),
+        employeePensionRatePercent: configuredEmpRate,
+        employerPensionRatePercent: configuredOrgRate,
       });
 
       const finalNonTaxablePd =
@@ -245,9 +249,12 @@ export async function generateMonthlyPayroll(
               perDiemAllowance: 0,
               loanDeduction: totalLoanDeduction,
               dateOfBirth: emp.dateOfBirth,
+              retirementAge,
               isPensionExempt: calc.isPensionExempt,
               pensionExemptReason: calc.pensionExemptReason,
               hasOtherCompanyPension: emp.hasOtherCompanyPension,
+              employeePensionRatePercent: configuredEmpRate,
+              employerPensionRatePercent: configuredOrgRate,
             }).incomeTax
           : calc.incomeTax;
 
@@ -275,6 +282,8 @@ export async function generateMonthlyPayroll(
           perDiemControlMode,
           isPensionExempt: calc.isPensionExempt,
           pensionExemptReason: calc.pensionExemptReason,
+          employeePensionRate: calc.employeePensionRatePercent,
+          employerPensionRate: calc.employerPensionRatePercent,
           employeePension: calc.employeePension7,
           employerPension: calc.employerPension11,
           deductions: totalDeductions,
@@ -295,6 +304,8 @@ export async function generateMonthlyPayroll(
           perDiemControlMode,
           isPensionExempt: calc.isPensionExempt,
           pensionExemptReason: calc.pensionExemptReason,
+          employeePensionRate: calc.employeePensionRatePercent,
+          employerPensionRate: calc.employerPensionRatePercent,
           employeePension: calc.employeePension7,
           employerPension: calc.employerPension11,
           deductions: totalDeductions,
@@ -385,6 +396,13 @@ export async function updatePayrollRecord(
       perDiemControlMode: formData.get("perDiemControlMode") ?? "ETHIOPIAN_FULL_EXEMPT",
       distanceKm: formData.get("distanceKm") ?? 30,
       accommodationProvided: formData.get("accommodationProvided") === "true",
+      isPensionExempt: formData.get("isPensionExempt") === "true",
+      pensionExemptReason: formData.get("pensionExemptReason") ? String(formData.get("pensionExemptReason")) : null,
+      hasOtherCompanyPension: formData.get("hasOtherCompanyPension") === "true",
+      salarySheetPensionZero: formData.get("salarySheetPensionZero") === "true",
+      employeePensionRate: formData.get("employeePensionRate") ?? undefined,
+      employerPensionRate: formData.get("employerPensionRate") ?? undefined,
+      syncEmployeeRates: formData.get("syncEmployeeRates") === "true",
     });
 
     if (!validation.success) {
@@ -421,22 +439,34 @@ export async function updatePayrollRecord(
       hasOtherCompanyPension,
       salarySheetPensionZero,
       forcePensionZero,
+      employeePensionRate,
+      employerPensionRate,
+      syncEmployeeRates,
     } = validation.data;
 
     const loanDeduction = Number(existingRecord.loanDeduction) || 0;
 
-    const isExemptFlag =
-      isPensionExempt ||
-      salarySheetPensionZero ||
-      forcePensionZero ||
-      existingRecord.employee.isPensionExempt ||
-      existingRecord.employee.hasOtherCompanyPension;
+    const isExemptFlag = Boolean(
+      isPensionExempt || salarySheetPensionZero || forcePensionZero || hasOtherCompanyPension
+    );
 
     const exemptReason =
-      pensionExemptReason ||
-      (hasOtherCompanyPension ? "OTHER_COMPANY_PENSION" : null) ||
-      existingRecord.pensionExemptReason ||
-      existingRecord.employee.pensionExemptReason;
+      pensionExemptReason && pensionExemptReason !== "NONE"
+        ? pensionExemptReason
+        : hasOtherCompanyPension
+        ? "OTHER_COMPANY_PENSION"
+        : isExemptFlag
+        ? "MANUAL_DISABLED"
+        : null;
+
+    const empRatePercent =
+      employeePensionRate !== undefined && employeePensionRate !== null
+        ? Number(employeePensionRate)
+        : Number(existingRecord.employee.employeePensionRate ?? existingRecord.employeePensionRate ?? 7);
+    const orgRatePercent =
+      employerPensionRate !== undefined && employerPensionRate !== null
+        ? Number(employerPensionRate)
+        : Number(existingRecord.employee.employerPensionRate ?? existingRecord.employerPensionRate ?? 11);
 
     const calc = calculateUnifiedEthiopianPayroll({
       basicSalary,
@@ -448,10 +478,13 @@ export async function updatePayrollRecord(
       perDiemControlMode,
       loanDeduction,
       dateOfBirth: existingRecord.employee.dateOfBirth,
+      retirementAge: existingRecord.employee.retirementAge || 60,
       isPensionExempt: isExemptFlag,
       pensionExemptReason: exemptReason,
-      hasOtherCompanyPension: hasOtherCompanyPension || existingRecord.employee.hasOtherCompanyPension,
+      hasOtherCompanyPension: Boolean(hasOtherCompanyPension),
       salarySheetPensionZero: Boolean(salarySheetPensionZero || forcePensionZero),
+      employeePensionRatePercent: empRatePercent,
+      employerPensionRatePercent: orgRatePercent,
     });
 
     const updated = await prisma.payrollRecord.update({
@@ -469,6 +502,8 @@ export async function updatePayrollRecord(
         perDiemControlMode: calc.perDiemEvaluation.controlMode,
         isPensionExempt: calc.isPensionExempt,
         pensionExemptReason: calc.pensionExemptReason,
+        employeePensionRate: calc.employeePensionRatePercent,
+        employerPensionRate: calc.employerPensionRatePercent,
         employeePension: calc.employeePension7,
         employerPension: calc.employerPension11,
         deductions: calc.totalStatutoryDeductions,
@@ -478,14 +513,21 @@ export async function updatePayrollRecord(
       },
     });
 
-    // Update Employee profile if multi-company or exemption settings were adjusted
-    if (hasOtherCompanyPension || isPensionExempt) {
+    // Persist authorized user's pension toggle / separate rate changes back to Employee profile when requested or exemption changed
+    if (
+      syncEmployeeRates ||
+      formData.has("isPensionExempt") ||
+      formData.has("employeePensionRate") ||
+      formData.has("employerPensionRate")
+    ) {
       await prisma.employee.update({
         where: { id: existingRecord.employeeId },
         data: {
           isPensionExempt: calc.isPensionExempt,
           pensionExemptReason: calc.pensionExemptReason,
           hasOtherCompanyPension: Boolean(hasOtherCompanyPension),
+          employeePensionRate: calc.employeePensionRatePercent,
+          employerPensionRate: calc.employerPensionRatePercent,
         },
       });
     }

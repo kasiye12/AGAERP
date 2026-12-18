@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { NotificationItem } from "./notificationsTypes";
+import { calculateRetirementInfo } from "./ethiopianPayrollTax";
 export type { NotificationItem };
 
 export async function getLiveNotifications(): Promise<NotificationItem[]> {
@@ -159,6 +160,58 @@ export async function getLiveNotifications(): Promise<NotificationItem[]> {
         timestamp: now.toISOString(),
         isRead: false
       });
+    }
+
+    // 8. Employee Retirement Eligibility & Automatic Pension Exemption Alerts
+    const retirementCandidates = await prisma.employee.findMany({
+      where: {
+        status: { in: ["ACTIVE", "ON_LEAVE"] },
+        dateOfBirth: { not: null },
+      },
+      select: {
+        id: true,
+        employeeCode: true,
+        firstName: true,
+        lastName: true,
+        department: true,
+        dateOfBirth: true,
+        retirementAge: true,
+      },
+    });
+
+    for (const emp of retirementCandidates) {
+      const rAge = Number(emp.retirementAge ?? 60);
+      const info = calculateRetirementInfo(emp.dateOfBirth, rAge, now, 180);
+      if (!info.isRetirementReached && !info.isApproachingRetirement) continue;
+
+      const retDateStr = info.retirementDate
+        ? info.retirementDate.split("T")[0]
+        : "N/A";
+      const fullName = `${emp.firstName} ${emp.lastName}`.trim();
+
+      if (info.isRetirementReached) {
+        notifications.push({
+          id: `ret-${emp.id}`,
+          type: "SYSTEM",
+          title: `Retirement Age Reached (${info.currentAge} yrs • Pension Exempt)`,
+          message: `${fullName} (${emp.employeeCode}) • ${emp.department} • Retirement Date: ${retDateStr}. Automatically excluded from pension deductions.`,
+          severity: "CRITICAL",
+          href: `/hr/employee/${emp.id}`,
+          timestamp: info.retirementDate || now.toISOString(),
+          isRead: false,
+        });
+      } else {
+        notifications.push({
+          id: `ret-${emp.id}`,
+          type: "SYSTEM",
+          title: `Approaching Retirement (${info.daysUntilRetirement}d remaining)`,
+          message: `${fullName} (${emp.employeeCode}) • Age ${info.currentAge} yrs • ${emp.department} • Retirement Date: ${retDateStr}.`,
+          severity: info.alertTier === "URGENT" ? "WARNING" : "INFO",
+          href: `/hr/employee/${emp.id}`,
+          timestamp: info.retirementDate || now.toISOString(),
+          isRead: false,
+        });
+      }
     }
   } catch (error) {
     console.error("Failed to fetch live notifications:", error);

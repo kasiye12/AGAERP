@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { validateFormData, CreateEmployeeSchema, UpdateEmployeeSchema } from "@/lib/validation";
 import { requireModulePermission } from "@/lib/permissions";
 import { checkUserProjectAccess } from "@/lib/projectAccess";
+import { calculateRetirementInfo } from "@/lib/ethiopianPayrollTax";
 
 function safeRevalidate(path: string) {
   try {
@@ -43,6 +44,14 @@ export async function createEmployee(
     const basicSalary = Number(data.basicSalary) || 0;
     const hireDate = data.hireDate ? new Date(String(data.hireDate)) : new Date();
     const dateOfBirth = data.dateOfBirth ? new Date(String(data.dateOfBirth)) : null;
+    const retirementAge = Number(data.retirementAge) || 60;
+    const retInfo = calculateRetirementInfo(dateOfBirth, retirementAge);
+    const empRate = retInfo.isRetirementReached ? 0 : Math.min(30, Math.max(0, Number(data.employeePensionRate ?? 7)));
+    const orgRate = retInfo.isRetirementReached ? 0 : Math.min(30, Math.max(0, Number(data.employerPensionRate ?? 11)));
+    const isPensionExempt = retInfo.isRetirementReached ? true : Boolean(data.isPensionExempt);
+    const pensionExemptReason = retInfo.isRetirementReached
+      ? "OVER_60"
+      : data.pensionExemptReason || (isPensionExempt ? "MANUAL_DISABLED" : null);
 
     const emp = await prisma.employee.create({
       data: {
@@ -65,6 +74,12 @@ export async function createEmployee(
         scale: data.scale,
         tinNumber: data.tinNumber,
         pensionId: data.pensionId,
+        isPensionExempt,
+        pensionExemptReason,
+        hasOtherCompanyPension: Boolean(data.hasOtherCompanyPension),
+        employeePensionRate: empRate,
+        employerPensionRate: orgRate,
+        retirementAge,
         bankAccount: data.bankAccount,
         educationLevel: data.educationLevel,
         fieldOfStudy: data.fieldOfStudy,
@@ -128,7 +143,7 @@ export async function updateEmployee(
 
     const existingEmp = await prisma.employee.findUnique({
       where: { id: id.trim() },
-      select: { projectId: true },
+      select: { projectId: true, dateOfBirth: true, retirementAge: true },
     });
 
     if (!existingEmp) {
@@ -145,6 +160,15 @@ export async function updateEmployee(
     const basicSalary = Number(data.basicSalary) || 0;
     const hireDate = data.hireDate ? new Date(String(data.hireDate)) : undefined;
     const dateOfBirth = data.dateOfBirth ? new Date(String(data.dateOfBirth)) : undefined;
+    const effectiveDob = dateOfBirth ?? existingEmp.dateOfBirth;
+    const retirementAge = Number(data.retirementAge) || existingEmp.retirementAge || 60;
+    const retInfo = calculateRetirementInfo(effectiveDob, retirementAge);
+    const empRate = retInfo.isRetirementReached ? 0 : Math.min(30, Math.max(0, Number(data.employeePensionRate ?? 7)));
+    const orgRate = retInfo.isRetirementReached ? 0 : Math.min(30, Math.max(0, Number(data.employerPensionRate ?? 11)));
+    const isPensionExempt = retInfo.isRetirementReached ? true : Boolean(data.isPensionExempt);
+    const pensionExemptReason = retInfo.isRetirementReached
+      ? "OVER_60"
+      : data.pensionExemptReason || (isPensionExempt ? "MANUAL_DISABLED" : null);
 
     const updated = await prisma.employee.update({
       where: { id: id.trim() },
@@ -167,6 +191,12 @@ export async function updateEmployee(
         scale: data.scale,
         tinNumber: data.tinNumber,
         pensionId: data.pensionId,
+        isPensionExempt,
+        pensionExemptReason,
+        hasOtherCompanyPension: Boolean(data.hasOtherCompanyPension),
+        employeePensionRate: empRate,
+        employerPensionRate: orgRate,
+        retirementAge,
         bankAccount: data.bankAccount,
         educationLevel: data.educationLevel,
         fieldOfStudy: data.fieldOfStudy,

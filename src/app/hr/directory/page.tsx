@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
+import { calculateRetirementInfo } from "@/lib/ethiopianPayrollTax";
 
 export const dynamic = "force-dynamic";
 
@@ -63,33 +64,58 @@ export default async function EmployeeDirectoryPage() {
     ])
   );
 
-  const serialized: SerializedEmployee[] = employees.map((emp) => ({
-    id: emp.id,
-    employeeCode: emp.employeeCode,
-    firstName: emp.firstName,
-    lastName: emp.lastName,
-    gender: emp.gender,
-    division: emp.division,
-    department: emp.department,
-    position: emp.position,
-    basicSalary: Number(emp.basicSalary),
-    employmentType: emp.employmentType,
-    hireDate: emp.hireDate.toISOString(),
-    grade: emp.grade,
-    scale: emp.scale,
-    tinNumber: emp.tinNumber,
-    pensionId: emp.pensionId,
-    bankAccount: emp.bankAccount,
-    educationLevel: emp.educationLevel,
-    fieldOfStudy: emp.fieldOfStudy,
-    emergencyContact: emp.emergencyContact,
-    status: emp.status,
-    photoUrl: emp.photoUrl || null,
-    disciplinaryCount: emp.disciplinaryCount,
-    transferCount: emp.transferCount,
-    leaveRequestsCount: emp._count.leaveRequests,
-    medicalClaimsCount: emp._count.medicalClaims,
-  }));
+  const serialized: SerializedEmployee[] = employees.map((emp) => {
+    const retirementAge = Number(emp.retirementAge ?? 60);
+    const retirementInfo = calculateRetirementInfo(emp.dateOfBirth, retirementAge);
+    const isRetirementReached = retirementInfo.isRetirementReached;
+    const isPensionExempt = isRetirementReached || Boolean(emp.isPensionExempt);
+    const empRate = isPensionExempt ? 0 : Number(emp.employeePensionRate ?? 7);
+    const orgRate = isPensionExempt ? 0 : Number(emp.employerPensionRate ?? 11);
+
+    return {
+      id: emp.id,
+      employeeCode: emp.employeeCode,
+      firstName: emp.firstName,
+      lastName: emp.lastName,
+      nameAmharic: emp.nameAmharic,
+      gender: emp.gender,
+      division: emp.division,
+      department: emp.department,
+      position: emp.position,
+      basicSalary: Number(emp.basicSalary),
+      employmentType: emp.employmentType,
+      hireDate: emp.hireDate.toISOString(),
+      dateOfBirth: emp.dateOfBirth ? emp.dateOfBirth.toISOString() : null,
+      maritalStatus: emp.maritalStatus,
+      grade: emp.grade,
+      scale: emp.scale,
+      tinNumber: emp.tinNumber,
+      pensionId: emp.pensionId,
+      bankAccount: emp.bankAccount,
+      educationLevel: emp.educationLevel,
+      fieldOfStudy: emp.fieldOfStudy,
+      emergencyContact: emp.emergencyContact,
+      status: emp.status,
+      photoUrl: emp.photoUrl || null,
+      isPensionExempt,
+      pensionExemptReason: isRetirementReached
+        ? "OVER_60"
+        : emp.pensionExemptReason || null,
+      hasOtherCompanyPension: Boolean(emp.hasOtherCompanyPension),
+      employeePensionRate: empRate,
+      employerPensionRate: orgRate,
+      retirementAge,
+      currentAge: retirementInfo.currentAge,
+      retirementDate: retirementInfo.retirementDate,
+      daysUntilRetirement: retirementInfo.daysUntilRetirement,
+      isRetirementReached,
+      isApproachingRetirement: retirementInfo.isApproachingRetirement,
+      disciplinaryCount: emp.disciplinaryCount,
+      transferCount: emp.transferCount,
+      leaveRequestsCount: emp._count.leaveRequests,
+      medicalClaimsCount: emp._count.medicalClaims,
+    };
+  });
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">

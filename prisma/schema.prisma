@@ -337,6 +337,8 @@ model Project {
   equipmentRentalAgreements EquipmentRentalAgreement[]
   siteDiaries           SiteDailyDiary[]
   dailyManpowerReports  DailyManpowerReport[]
+  dailyWorkers          DailyWorker[]
+  dailyWorkerAttendances DailyWorkerAttendance[]
   imprestFloats         SiteImprestFloat[]
   retentionAccounts     SubcontractorRetentionAccount[]
   fuelBowsers           FuelBowser[]
@@ -957,8 +959,11 @@ model Employee {
   pensionId          String?
   // Pension Contribution & Exemption Settings (POEPA Proclamation No. 1268/2022)
   isPensionExempt        Boolean             @default(false)
-  pensionExemptReason    String?             // OVER_60, OTHER_COMPANY_PENSION, SALARY_SHEET_EXEMPT, FOREIGN_NATIONAL
+  pensionExemptReason    String?             // OVER_60, OTHER_COMPANY_PENSION, SALARY_SHEET_EXEMPT, FOREIGN_NATIONAL, MANUAL_DISABLED
   hasOtherCompanyPension Boolean             @default(false)
+  employeePensionRate    Decimal             @default(7.00) @db.Decimal(5, 2)
+  employerPensionRate    Decimal             @default(11.00) @db.Decimal(5, 2)
+  retirementAge          Int                 @default(60)
   employmentType     String              @default("PERMANENT") // PERMANENT, TEMPORARY, APPRENTICE
   maritalStatus      String?
   emergencyContact   String?
@@ -2311,7 +2316,9 @@ model PayrollRecord {
 
   // POEPA Pension Controlling (Proclamation No. 1268/2022)
   isPensionExempt      Boolean @default(false)
-  pensionExemptReason  String? // OVER_60 | OTHER_COMPANY_PENSION | SALARY_SHEET_EXEMPT | NOT_APPLICABLE
+  pensionExemptReason  String? // OVER_60 | OTHER_COMPANY_PENSION | SALARY_SHEET_EXEMPT | MANUAL_DISABLED | NOT_APPLICABLE
+  employeePensionRate  Decimal @default(7.00) @db.Decimal(5, 2)
+  employerPensionRate  Decimal @default(11.00) @db.Decimal(5, 2)
   employeePension      Decimal @default(0) @db.Decimal(15, 2)
   employerPension      Decimal @default(0) @db.Decimal(15, 2)
 
@@ -6038,6 +6045,65 @@ model DailyManpowerReport {
   @@unique([projectId, reportDate, shiftType])
   @@index([projectId])
   @@index([reportDate])
+}
+
+model DailyWorker {
+  id                 String   @id @default(uuid())
+  workerCode         String   @unique // e.g. DW-0001
+  fullName           String
+  fullNameAmharic    String?
+  phone              String?
+  nationalId         String?
+  trade              String   // Mason, Carpenter, Bar Bender, Daily Laborer, Forman
+  skillLevel         String   @default("UNSKILLED") // SKILLED, SEMI_SKILLED, UNSKILLED
+  department         String   @default("Site Operations")
+  location           String   @default("Addis Ababa Head Office")
+  projectId          String?
+  project            Project? @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  dailyWageRate      Decimal  @default(350.00) @db.Decimal(10, 2)
+  overtimeHourlyRate Decimal  @default(0.00) @db.Decimal(10, 2)
+  hireDate           DateTime @default(now())
+  status             String   @default("ACTIVE") // ACTIVE, INACTIVE, TERMINATED
+  notes              String?  @db.NVarChar(Max)
+
+  attendances DailyWorkerAttendance[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([projectId])
+  @@index([department])
+  @@index([status])
+}
+
+model DailyWorkerAttendance {
+  id               String      @id @default(uuid())
+  workerId         String
+  worker           DailyWorker @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  workDate         DateTime
+  projectId        String?
+  project          Project?    @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  location         String
+  department       String
+  attendanceStatus String      @default("PRESENT") // PRESENT, HALF_DAY, ABSENT, LEAVE
+  approvedDays     Decimal     @default(1.00) @db.Decimal(4, 2) // 1.00 full day, 0.50 half day, 0.00 absent
+  regularHours     Decimal     @default(8.00) @db.Decimal(5, 2)
+  otHours          Decimal     @default(0.00) @db.Decimal(5, 2)
+  dailyRateApplied Decimal     @db.Decimal(10, 2)
+  calculatedWage   Decimal     @db.Decimal(12, 2)
+  approvalStatus   String      @default("PENDING") // PENDING, APPROVED, PAID
+  approvedBy       String?
+  approvedAt       DateTime?
+  remarks          String?     @db.NVarChar(Max)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([workerId, workDate])
+  @@index([workDate])
+  @@index([projectId])
+  @@index([department])
+  @@index([approvalStatus])
 }
 
 // ============================================================================

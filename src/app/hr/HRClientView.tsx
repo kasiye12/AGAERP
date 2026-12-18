@@ -52,6 +52,13 @@ export interface EmployeeData {
   tinNumber?: string | null;
   pensionId?: string | null;
   bankAccount?: string | null;
+  currentAge?: number | null;
+  retirementAge?: number;
+  retirementDate?: string | null;
+  daysUntilRetirement?: number | null;
+  isRetirementReached?: boolean;
+  isApproachingRetirement?: boolean;
+  isPensionExempt?: boolean;
 }
 
 export interface UserData {
@@ -344,6 +351,68 @@ export function HRClientView({
           </Link>
         </div>
       </div>
+
+      {/* Retirement Alerts & Automatic Pension Exemption Panel */}
+      {(() => {
+        const retirementAlerts = employees
+          .filter(
+            (e) =>
+              (e.status === "ACTIVE" || e.status === "ON_LEAVE") &&
+              (e.isRetirementReached || e.isApproachingRetirement)
+          )
+          .sort((a, b) => (a.daysUntilRetirement ?? 9999) - (b.daysUntilRetirement ?? 9999));
+
+        if (retirementAlerts.length === 0) return null;
+
+        return (
+          <div className="p-4 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800/60 space-y-2.5">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600" />
+                <h2 className="text-xs font-extrabold uppercase tracking-wider text-amber-900 dark:text-amber-300">
+                  Automatic Retirement &amp; Pension Exemption Alerts ({retirementAlerts.length})
+                </h2>
+              </div>
+              <span className="text-[11px] text-amber-800 dark:text-amber-300">
+                Staff reaching age ≥60 are automatically excluded from pension deductions
+              </span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {retirementAlerts.map((emp) => (
+                <Link
+                  key={emp.id}
+                  href={`/hr/employee/${emp.id}`}
+                  className={`p-3 rounded-xl border text-xs flex items-center justify-between gap-2 transition-colors ${
+                    emp.isRetirementReached
+                      ? "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200 hover:bg-rose-100/70"
+                      : "bg-white dark:bg-slate-900 border-amber-200/80 dark:border-amber-800/50 text-gray-800 dark:text-gray-200 hover:bg-amber-50"
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="font-bold truncate">
+                      {emp.firstName} {emp.lastName}{" "}
+                      <span className="font-mono text-[10px] opacity-75">({emp.employeeCode})</span>
+                    </div>
+                    <div className="text-[11px] opacity-80 truncate">
+                      {emp.department} • Age: {emp.currentAge ?? "—"} yrs
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="font-bold text-[10px] uppercase">
+                      {emp.isRetirementReached
+                        ? "Reached • Auto-Exempt"
+                        : `Retires in ${emp.daysUntilRetirement}d`}
+                    </div>
+                    <div className="font-mono text-[10px] opacity-75">
+                      {emp.retirementDate ? emp.retirementDate.split("T")[0] : "—"}
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* 4 Executive Workforce KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

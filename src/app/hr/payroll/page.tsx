@@ -1,13 +1,13 @@
 import { prisma } from "@/lib/prisma";
 import PayrollClientView from "./PayrollClientView";
-import { SerializedPayrollRecord } from "./types";
+import { SerializedPayrollRecord, PayrollRetirementAlert } from "./types";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import { gregorianToEthiopian } from "@/lib/ethiopianCalendar";
 import { getCompanySettings } from "@/lib/companySettings";
-import { calculateEmployeeAge } from "@/lib/ethiopianPayrollTax";
+import { calculateEmployeeAge, calculateRetirementInfo } from "@/lib/ethiopianPayrollTax";
 
 export const dynamic = "force-dynamic";
 
@@ -127,6 +127,11 @@ export default async function PayrollPage(props: PayrollPageProps) {
         location: true,
         employmentType: true,
         projectId: true,
+        dateOfBirth: true,
+        retirementAge: true,
+        isPensionExempt: true,
+        employeePensionRate: true,
+        employerPensionRate: true,
       },
       orderBy: { employeeCode: "asc" },
     }),
@@ -249,38 +254,52 @@ export default async function PayrollPage(props: PayrollPageProps) {
     const taxAmount = Number(pr.taxAmount);
     const loanDeduction = Number(pr.loanDeduction || 0);
 
-    // Evaluate Employee Age under Ethiopian statutory retirement age (60)
-    const employeeAge = calculateEmployeeAge(pr.employee.dateOfBirth);
-    const isOver60 = employeeAge !== null && employeeAge >= 60;
+    // Evaluate Employee Age under applicable retirement age (default 60)
+    const retirementAge = Number(pr.employee.retirementAge ?? 60);
+    const retirementInfo = calculateRetirementInfo(pr.employee.dateOfBirth, retirementAge);
+    const employeeAge = retirementInfo.currentAge ?? calculateEmployeeAge(pr.employee.dateOfBirth);
+    const isOver60 = retirementInfo.isRetirementReached || (employeeAge !== null && employeeAge >= retirementAge);
     const hasOtherCompanyPension = Boolean(pr.employee.hasOtherCompanyPension);
 
-    // Rule 1: Age >= 60 -> Exempt (0 + 0)
-    // Rule 3: 2+ Companies -> Exempt (0 + 0)
-    // Rule 2: Salary sheet pension is 0 or marked exempt -> Exempt (0 + 0)
+    const configuredEmpRate = Number(
+      (pr as any).employeePensionRate ?? pr.employee.employeePensionRate ?? 7
+    );
+    const configuredEmpyrRate = Number(
+      (pr as any).employerPensionRate ?? pr.employee.employerPensionRate ?? 11
+    );
+
     const rawEmpPension =
       pr.employeePension !== null && pr.employeePension !== undefined
         ? Number(pr.employeePension)
         : Math.max(0, Math.round((Number(pr.deductions) - loanDeduction) * 100) / 100);
+    const rawEmpyrPension =
+      pr.employerPension !== null && pr.employerPension !== undefined
+        ? Number(pr.employerPension)
+        : Math.round(basic * (configuredEmpyrRate / 100) * 100) / 100;
 
+    // Rule 1: Age >= retirementAge (60) -> Automatically Exempt (0 + 0)
+    // Rule 3: 2+ Companies -> Exempt (0 + 0)
+    // Rule 2: Explicit exempt / both pension amounts zero with 0% configured rates -> Exempt
+    const bothZeroAmounts = rawEmpPension === 0 && rawEmpyrPension === 0;
     const isPensionExempt =
-      Boolean(pr.isPensionExempt) ||
-      Boolean(pr.employee.isPensionExempt) ||
       isOver60 ||
       hasOtherCompanyPension ||
-      rawEmpPension === 0;
+      Boolean(pr.isPensionExempt) ||
+      Boolean(pr.employee.isPensionExempt) ||
+      (bothZeroAmounts && configuredEmpRate === 0 && configuredEmpyrRate === 0);
 
     const pensionExemptReason = isOver60
       ? "OVER_60"
       : hasOtherCompanyPension
       ? "OTHER_COMPANY_PENSION"
-      : pr.pensionExemptReason || pr.employee.pensionExemptReason || (isPensionExempt ? "SALARY_SHEET_EXEMPT" : null);
+      : pr.pensionExemptReason ||
+        pr.employee.pensionExemptReason ||
+        (isPensionExempt ? "MANUAL_DISABLED" : null);
 
+    const employeePensionRate = isPensionExempt ? 0 : configuredEmpRate;
+    const employerPensionRate = isPensionExempt ? 0 : configuredEmpyrRate;
     const employeePension = isPensionExempt ? 0 : rawEmpPension;
-    const employerPension = isPensionExempt
-      ? 0
-      : pr.employerPension !== null && pr.employerPension !== undefined && Number(pr.employerPension) > 0
-      ? Number(pr.employerPension)
-      : Math.round(basic * 0.11 * 100) / 100;
+    const employerPension = isPensionExempt ? 0 : rawEmpyrPension;
 
     const totalPension = Math.round((employeePension + employerPension) * 100) / 100;
     const netPay = Number(pr.netPay);
@@ -313,6 +332,13 @@ export default async function PayrollPage(props: PayrollPageProps) {
       employeeAge,
       dateOfBirth: pr.employee.dateOfBirth ? pr.employee.dateOfBirth.toISOString() : null,
       hasOtherCompanyPension,
+      employeePensionRate,
+      employerPensionRate,
+      retirementAge,
+      retirementDate: retirementInfo.retirementDate,
+      daysUntilRetirement: retirementInfo.daysUntilRetirement,
+      isRetirementReached: retirementInfo.isRetirementReached,
+      isApproachingRetirement: retirementInfo.isApproachingRetirement,
       loanDeduction: Number(pr.loanDeduction || 0),
       netPay,
       status: pr.status,
@@ -334,34 +360,43 @@ export default async function PayrollPage(props: PayrollPageProps) {
     const taxAmount = Number(pr.taxAmount);
     const loanDeduction = Number(pr.loanDeduction || 0);
 
-    const employeeAge = calculateEmployeeAge(pr.employee.dateOfBirth);
-    const isOver60 = employeeAge !== null && employeeAge >= 60;
+    const retirementAgePrev = Number(pr.employee.retirementAge ?? 60);
+    const retirementInfoPrev = calculateRetirementInfo(pr.employee.dateOfBirth, retirementAgePrev);
+    const employeeAge = retirementInfoPrev.currentAge ?? calculateEmployeeAge(pr.employee.dateOfBirth);
+    const isOver60 = retirementInfoPrev.isRetirementReached || (employeeAge !== null && employeeAge >= retirementAgePrev);
     const hasOtherCompanyPension = Boolean(pr.employee.hasOtherCompanyPension);
+
+    const configuredEmpRatePrev = Number(
+      (pr as any).employeePensionRate ?? pr.employee.employeePensionRate ?? 7
+    );
+    const configuredEmpyrRatePrev = Number(
+      (pr as any).employerPensionRate ?? pr.employee.employerPensionRate ?? 11
+    );
 
     const rawEmpPension =
       pr.employeePension !== null && pr.employeePension !== undefined
         ? Number(pr.employeePension)
         : Math.max(0, Math.round((Number(pr.deductions) - loanDeduction) * 100) / 100);
+    const rawEmpyrPension =
+      pr.employerPension !== null && pr.employerPension !== undefined
+        ? Number(pr.employerPension)
+        : Math.round(basic * (configuredEmpyrRatePrev / 100) * 100) / 100;
 
     const isPensionExempt =
-      Boolean(pr.isPensionExempt) ||
-      Boolean(pr.employee.isPensionExempt) ||
       isOver60 ||
       hasOtherCompanyPension ||
-      rawEmpPension === 0;
+      Boolean(pr.isPensionExempt) ||
+      Boolean(pr.employee.isPensionExempt) ||
+      (rawEmpPension === 0 && rawEmpyrPension === 0 && configuredEmpRatePrev === 0 && configuredEmpyrRatePrev === 0);
 
     const pensionExemptReason = isOver60
       ? "OVER_60"
       : hasOtherCompanyPension
       ? "OTHER_COMPANY_PENSION"
-      : pr.pensionExemptReason || pr.employee.pensionExemptReason || (isPensionExempt ? "SALARY_SHEET_EXEMPT" : null);
+      : pr.pensionExemptReason || pr.employee.pensionExemptReason || (isPensionExempt ? "MANUAL_DISABLED" : null);
 
     const employeePension = isPensionExempt ? 0 : rawEmpPension;
-    const employerPension = isPensionExempt
-      ? 0
-      : pr.employerPension !== null && pr.employerPension !== undefined && Number(pr.employerPension) > 0
-      ? Number(pr.employerPension)
-      : Math.round(basic * 0.11 * 100) / 100;
+    const employerPension = isPensionExempt ? 0 : rawEmpyrPension;
 
     const totalPension = Math.round((employeePension + employerPension) * 100) / 100;
     const netPay = Number(pr.netPay);
@@ -444,6 +479,32 @@ export default async function PayrollPage(props: PayrollPageProps) {
     dateGenerated: c.createdAt.toISOString(),
   }));
 
+  const retirementAlerts: PayrollRetirementAlert[] = employees
+    .map((e) => {
+      const rAge = Number(e.retirementAge ?? 60);
+      const info = calculateRetirementInfo(e.dateOfBirth, rAge);
+      if (!info.isRetirementReached && !info.isApproachingRetirement) return null;
+      return {
+        employeeId: e.id,
+        employeeCode: e.employeeCode,
+        employeeName: `${e.firstName} ${e.lastName}`,
+        department: e.department,
+        position: e.position,
+        currentAge: info.currentAge,
+        retirementAge: info.retirementAge,
+        retirementDate: info.retirementDate,
+        daysUntilRetirement: info.daysUntilRetirement,
+        isRetirementReached: info.isRetirementReached,
+        isApproachingRetirement: info.isApproachingRetirement,
+        alertTier: info.alertTier,
+        isPensionExempt: info.isRetirementReached || Boolean(e.isPensionExempt),
+        employeePensionRate: info.isRetirementReached ? 0 : Number(e.employeePensionRate ?? 7),
+        employerPensionRate: info.isRetirementReached ? 0 : Number(e.employerPensionRate ?? 11),
+      } satisfies PayrollRetirementAlert;
+    })
+    .filter((item): item is PayrollRetirementAlert => item !== null)
+    .sort((a, b) => (a.daysUntilRetirement ?? 9999) - (b.daysUntilRetirement ?? 9999));
+
   const activeEmployees = employees.map((e) => ({
     id: e.id,
     employeeCode: e.employeeCode,
@@ -486,6 +547,7 @@ export default async function PayrollPage(props: PayrollPageProps) {
         prevYear={prevYear}
         perDiemClaims={serializedPerDiemClaims}
         activeEmployees={activeEmployees}
+        retirementAlerts={retirementAlerts}
         companyInfo={companyInfo}
       />
     </div>
