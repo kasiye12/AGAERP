@@ -25,6 +25,7 @@ import {
 import { SearchableSelect } from "@/components/common/SearchableSelect";
 import { LetterheadSettings } from "@/components/common/CompanyLetterhead";
 import { ProjectOption } from "../DailyManpowerModals";
+import { ImportDailyWorkersExcelModal } from "./ImportDailyWorkersExcelModal";
 import {
   SerializedDailyWorker,
   SerializedDailyWorkerAttendance,
@@ -559,6 +560,7 @@ export function DailyWorkersPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <ImportDailyWorkersExcelModal />
           <button
             type="button"
             onClick={openNewWorkerModal}

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { requireModulePermission } from "@/lib/permissions";
+import type { DailyWorkerExcelImportRow } from "./workerTypes";
 
 function normalizeWorkDate(dateInput: string): Date {
   const parts = dateInput.split("T")[0].split("-").map(Number);
@@ -434,5 +435,155 @@ export async function markDailyAttendancePaid(attendanceIds: string[]) {
   } catch (err: any) {
     console.error("markDailyAttendancePaid error:", err);
     return { success: false, error: err?.message || "Failed to mark attendance paid." };
+  }
+}
+
+export async function importDailyWorkersFromExcel(input: {
+  rows: DailyWorkerExcelImportRow[];
+  duplicateMode?: "SKIP" | "UPDATE";
+}) {
+  try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return {
+        success: false,
+        message: "Authentication required.",
+        importedCount: 0,
+        updatedCount: 0,
+        skippedCount: 0,
+        errors: [] as string[],
+      };
+    }
+    const auth = await requireModulePermission(undefined, "HR", "CREATE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) {
+      return {
+        success: false,
+        message: auth.message || "Permission denied.",
+        importedCount: 0,
+        updatedCount: 0,
+        skippedCount: 0,
+        errors: [] as string[],
+      };
+    }
+
+    const rows = input.rows || [];
+    const duplicateMode = input.duplicateMode === "UPDATE" ? "UPDATE" : "SKIP";
+
+    const [projects, existingWorkers] = await Promise.all([
+      prisma.project.findMany({ select: { id: true, code: true, name: true } }),
+      prisma.dailyWorker.findMany({ select: { id: true, workerCode: true } }),
+    ]);
+
+    const existingByCode = new Map(
+      existingWorkers.map((w) => [w.workerCode.trim().toUpperCase(), w.id])
+    );
+
+    let maxSeq = 1000;
+    for (const w of existingWorkers) {
+      const m = w.workerCode.match(/DW-(\d+)/i);
+      if (m) {
+        const n = parseInt(m[1], 10);
+        if (n > maxSeq) maxSeq = n;
+      }
+    }
+    const nextCode = () => {
+      while (true) {
+        maxSeq++;
+        const candidate = `DW-${String(maxSeq).padStart(4, "0")}`;
+        if (!existingByCode.has(candidate)) return candidate;
+      }
+    };
+
+    const matchProjectId = (codeOrName?: string | null): string | null => {
+      if (!codeOrName) return null;
+      const needle = codeOrName.trim().toLowerCase();
+      if (!needle) return null;
+      const exact = projects.find(
+        (p) => p.code.toLowerCase() === needle || p.name.toLowerCase() === needle
+      );
+      return exact ? exact.id : null;
+    };
+
+    let importedCount = 0;
+    let updatedCount = 0;
+    let skippedCount = 0;
+    const errors: string[] = [];
+
+    for (const r of rows) {
+      const fullName = (r.fullName || "").trim();
+      if (!fullName) {
+        errors.push(`Row ${r.rowNumber}: Full Name is required.`);
+        continue;
+      }
+      const rate = Number(r.dailyWageRate);
+      if (!Number.isFinite(rate) || rate < 0) {
+        errors.push(`Row ${r.rowNumber} (${fullName}): Daily Wage Rate must be >= 0.`);
+        continue;
+      }
+
+      const rawCode = (r.workerCode || "").trim().toUpperCase();
+      const workerCode = rawCode || nextCode();
+      const existingId = existingByCode.get(workerCode);
+
+      if (existingId && duplicateMode === "SKIP") {
+        skippedCount++;
+        continue;
+      }
+
+      const skillUpper = (r.skillLevel || "").trim().toUpperCase();
+      const skillLevel =
+        skillUpper === "SKILLED" || skillUpper === "SEMI_SKILLED"
+          ? skillUpper
+          : "UNSKILLED";
+
+      const payload = {
+        fullName,
+        fullNameAmharic: r.fullNameAmharic?.trim() || null,
+        phone: r.phone?.trim() || null,
+        nationalId: r.nationalId?.trim() || null,
+        trade: r.trade?.trim() || "Daily Laborer (የቀን ሠራተኛ)",
+        skillLevel,
+        department: r.department?.trim() || "Site Operations",
+        location: r.location?.trim() || "Addis Ababa Head Office",
+        projectId: matchProjectId(r.projectCodeOrName),
+        dailyWageRate: rate,
+        overtimeHourlyRate: Math.max(0, Number(r.overtimeHourlyRate || 0)),
+        hireDate: r.hireDate ? normalizeWorkDate(r.hireDate) : new Date(),
+        notes: r.notes?.trim() || null,
+      };
+
+      if (existingId) {
+        await prisma.dailyWorker.update({ where: { id: existingId }, data: payload });
+        updatedCount++;
+      } else {
+        const created = await prisma.dailyWorker.create({
+          data: { workerCode, ...payload, status: "ACTIVE" },
+        });
+        existingByCode.set(workerCode, created.id);
+        importedCount++;
+      }
+    }
+
+    revalidatePath("/hr/manpower");
+    return {
+      success: importedCount + updatedCount > 0 || errors.length === 0,
+      message: `Daily Worker Excel import: ${importedCount} created, ${updatedCount} updated, ${skippedCount} skipped${
+        errors.length ? `, ${errors.length} error(s)` : ""
+      }.`,
+      importedCount,
+      updatedCount,
+      skippedCount,
+      errors,
+    };
+  } catch (err: any) {
+    console.error("importDailyWorkersFromExcel error:", err);
+    return {
+      success: false,
+      message: err?.message || "Failed to import daily workers.",
+      importedCount: 0,
+      updatedCount: 0,
+      skippedCount: 0,
+      errors: [] as string[],
+    };
   }
 }

@@ -34,6 +34,7 @@ import {
 } from "./EmployeeModals";
 import { TaxDrilldownModal } from "@/components/common/TaxDrilldownModal";
 import { SearchableSelect } from "@/components/common/SearchableSelect";
+import { ImportEmployeesExcelModal } from "./components/ImportEmployeesExcelModal";
 
 export interface SerializedEmployee extends EmployeeModalData {
   disciplinaryCount: number;
@@ -231,7 +232,8 @@ export default function EmployeeDirectoryClient({
           </Link>
         </div>
 
-        <div className="flex items-center gap-2 self-end md:self-auto">
+        <div className="flex flex-wrap items-center gap-2 self-end md:self-auto">
+          <ImportEmployeesExcelModal />
           <Link
             href="/hr/directory/new"
             className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer"

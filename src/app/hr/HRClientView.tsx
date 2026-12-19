@@ -36,6 +36,7 @@ import {
   ArrowRightLeft,
 } from "lucide-react";
 import { AddEmployeeModal } from "./directory/EmployeeModals";
+import { ImportEmployeesExcelModal } from "./directory/components/ImportEmployeesExcelModal";
 
 export interface EmployeeData {
   id: string;
@@ -340,7 +341,8 @@ export function HRClientView({
           </Link>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <ImportEmployeesExcelModal />
           <AddEmployeeModal />
           <Link
             href="/hr/users/new"

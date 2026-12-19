@@ -69,3 +69,22 @@ export const DAILY_WORKER_DEPARTMENTS = [
   "Equipment & Fleet Support",
   "Camp & Site Logistics",
 ];
+
+export interface DailyWorkerExcelImportRow {
+  rowNumber: number;
+  workerCode?: string;
+  fullName: string;
+  fullNameAmharic?: string | null;
+  phone?: string | null;
+  nationalId?: string | null;
+  trade: string;
+  skillLevel: string;
+  department: string;
+  location: string;
+  projectCodeOrName?: string | null;
+  dailyWageRate: number;
+  overtimeHourlyRate?: number;
+  hireDate?: string | null;
+  notes?: string | null;
+}
+

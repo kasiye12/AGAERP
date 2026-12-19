@@ -6,6 +6,10 @@ import { validateFormData, CreateEmployeeSchema, UpdateEmployeeSchema } from "@/
 import { requireModulePermission } from "@/lib/permissions";
 import { checkUserProjectAccess } from "@/lib/projectAccess";
 import { calculateRetirementInfo } from "@/lib/ethiopianPayrollTax";
+import type {
+  EmployeeExcelImportRow,
+  EmployeeExcelImportResult,
+} from "./importTypes";
 
 function safeRevalidate(path: string) {
   try {
@@ -569,5 +573,254 @@ export async function deleteEmployee(
   } catch (error: any) {
     console.error("Error deleting employee:", error);
     return { success: false, message: error.message || "Failed to delete employee." };
+  }
+}
+
+function normalizeEmploymentTypeInput(raw?: string | null): "PERMANENT" | "TEMPORARY" | "APPRENTICE" {
+  const val = String(raw || "").trim().toUpperCase();
+  if (
+    val.includes("CONTRACT") ||
+    val.includes("TEMP") ||
+    val.includes("FIXED") ||
+    val === "CONT"
+  ) {
+    return "TEMPORARY";
+  }
+  if (val.includes("APPRENTICE") || val.includes("INTERN")) {
+    return "APPRENTICE";
+  }
+  return "PERMANENT";
+}
+
+function parseOptionalDate(raw?: string | null): Date | null {
+  if (!raw) return null;
+  const s = String(raw).trim();
+  if (!s) return null;
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/**
+ * Bulk import Permanent, Contract (TEMPORARY), and Apprentice employees from Excel.
+ */
+export async function importEmployeesFromExcel(input: {
+  rows: EmployeeExcelImportRow[];
+  duplicateMode?: "SKIP" | "UPDATE";
+}): Promise<EmployeeExcelImportResult> {
+  try {
+    const authCheck = await requireModulePermission(undefined, "HR", "CREATE", "HRM_MANAGE_PERSONNEL");
+    if (!authCheck.allowed) {
+      return {
+        success: false,
+        message: authCheck.message || "Permission denied.",
+        importedCount: 0,
+        updatedCount: 0,
+        skippedCount: 0,
+        errors: [],
+      };
+    }
+
+    const rows = input.rows || [];
+    if (!rows.length) {
+      return {
+        success: false,
+        message: "No employee rows were provided for import.",
+        importedCount: 0,
+        updatedCount: 0,
+        skippedCount: 0,
+        errors: [],
+      };
+    }
+
+    const duplicateMode = input.duplicateMode === "UPDATE" ? "UPDATE" : "SKIP";
+
+    // Preload projects & existing employee codes for fast matching and unique generation
+    const [projects, existingEmployees] = await Promise.all([
+      prisma.project.findMany({ select: { id: true, code: true, name: true } }),
+      prisma.employee.findMany({ select: { id: true, employeeCode: true } }),
+    ]);
+
+    const existingByCode = new Map(
+      existingEmployees.map((e) => [e.employeeCode.trim().toUpperCase(), e.id])
+    );
+
+    // Find next free numeric sequence for auto-generated codes
+    let maxSeq = 100;
+    for (const e of existingEmployees) {
+      const m = e.employeeCode.match(/EMP-(\d+)/i);
+      if (m) {
+        const n = parseInt(m[1], 10);
+        if (n > maxSeq) maxSeq = n;
+      }
+    }
+    const allocateNextCode = () => {
+      while (true) {
+        maxSeq++;
+        const candidate = `EMP-${String(maxSeq).padStart(4, "0")}`;
+        if (!existingByCode.has(candidate)) {
+          return candidate;
+        }
+      }
+    };
+
+    const matchProjectId = (codeOrName?: string | null): string | null => {
+      if (!codeOrName) return null;
+      const needle = codeOrName.trim().toLowerCase();
+      if (!needle) return null;
+      const exact = projects.find(
+        (p) => p.code.toLowerCase() === needle || p.name.toLowerCase() === needle
+      );
+      if (exact) return exact.id;
+      const partial = projects.find((p) => p.name.toLowerCase().includes(needle));
+      return partial ? partial.id : null;
+    };
+
+    let importedCount = 0;
+    let updatedCount = 0;
+    let skippedCount = 0;
+    const errors: string[] = [];
+
+    for (const row of rows) {
+      const rowLabel = `Row ${row.rowNumber}`;
+      const firstName = (row.firstName || "").trim();
+      const lastName = (row.lastName || "").trim();
+      const department = (row.department || "").trim();
+      const position = (row.position || "").trim();
+      const basicSalary = Number(row.basicSalary);
+
+      if (!firstName || !lastName) {
+        errors.push(`${rowLabel}: First Name and Last Name are required.`);
+        continue;
+      }
+      if (!department || !position) {
+        errors.push(`${rowLabel} (${firstName} ${lastName}): Department and Position are required.`);
+        continue;
+      }
+      if (!Number.isFinite(basicSalary) || basicSalary < 0) {
+        errors.push(`${rowLabel} (${firstName} ${lastName}): Basic Salary must be 0 or greater.`);
+        continue;
+      }
+
+      const rawCode = (row.employeeCode || "").trim().toUpperCase();
+      const employeeCode = rawCode || allocateNextCode();
+      const existingId = existingByCode.get(employeeCode);
+
+      if (existingId && duplicateMode === "SKIP") {
+        skippedCount++;
+        continue;
+      }
+
+      const employmentType = normalizeEmploymentTypeInput(row.employmentType);
+      const hireDate = parseOptionalDate(row.hireDate) || new Date();
+      const dateOfBirth = parseOptionalDate(row.dateOfBirth);
+      const retirementAge = Math.min(75, Math.max(50, Number(row.retirementAge ?? 60) || 60));
+      const retInfo = calculateRetirementInfo(dateOfBirth, retirementAge);
+
+      const isOverAge = retInfo.isRetirementReached;
+      const isPensionExempt = isOverAge ? true : Boolean(row.isPensionExempt);
+      const empRate = isPensionExempt
+        ? 0
+        : Math.min(30, Math.max(0, Number(row.employeePensionRate ?? 7)));
+      const orgRate = isPensionExempt
+        ? 0
+        : Math.min(30, Math.max(0, Number(row.employerPensionRate ?? 11)));
+      const pensionExemptReason = isOverAge
+        ? "OVER_60"
+        : isPensionExempt
+        ? "MANUAL_DISABLED"
+        : null;
+
+      const projectId = matchProjectId(row.projectCodeOrName);
+
+      const payload = {
+        firstName,
+        lastName,
+        nameAmharic: row.nameAmharic?.trim() || null,
+        gender: row.gender ? row.gender.trim().toUpperCase() : "MALE",
+        dateOfBirth,
+        hireDate,
+        division: row.division?.trim() || "Engineering & Project Delivery Division",
+        department,
+        departmentAmharic: row.departmentAmharic?.trim() || null,
+        position,
+        positionAmharic: row.positionAmharic?.trim() || null,
+        employmentType,
+        basicSalary,
+        location: row.location?.trim() || "Addis Ababa Head Office",
+        projectId,
+        grade: row.grade?.trim() || null,
+        scale: row.scale?.trim() || null,
+        tinNumber: row.tinNumber?.trim() || null,
+        pensionId: row.pensionId?.trim() || null,
+        bankAccount: row.bankAccount?.trim() || null,
+        maritalStatus: row.maritalStatus?.trim() || null,
+        educationLevel: row.educationLevel?.trim() || null,
+        fieldOfStudy: row.fieldOfStudy?.trim() || null,
+        emergencyContact: row.emergencyContact?.trim() || null,
+        isPensionExempt,
+        pensionExemptReason,
+        employeePensionRate: empRate,
+        employerPensionRate: orgRate,
+        retirementAge,
+      };
+
+      if (existingId) {
+        await prisma.employee.update({
+          where: { id: existingId },
+          data: payload,
+        });
+        updatedCount++;
+      } else {
+        const created = await prisma.employee.create({
+          data: {
+            employeeCode,
+            ...payload,
+            status: "ACTIVE",
+          },
+        });
+        existingByCode.set(employeeCode, created.id);
+        importedCount++;
+      }
+    }
+
+    await prisma.auditLog.create({
+      data: {
+        action: "BULK_IMPORT_EMPLOYEES",
+        entity: "Employee",
+        entityId: "EXCEL_IMPORT",
+        changes: {
+          totalSubmitted: rows.length,
+          importedCount,
+          updatedCount,
+          skippedCount,
+          errorCount: errors.length,
+        },
+      },
+    });
+
+    safeRevalidate("/hr");
+    safeRevalidate("/hr/directory");
+    safeRevalidate("/hr/payroll");
+
+    return {
+      success: importedCount + updatedCount > 0 || errors.length === 0,
+      message: `Excel import completed: ${importedCount} created, ${updatedCount} updated, ${skippedCount} skipped${
+        errors.length ? `, ${errors.length} invalid row(s)` : ""
+      }.`,
+      importedCount,
+      updatedCount,
+      skippedCount,
+      errors,
+    };
+  } catch (error: any) {
+    console.error("importEmployeesFromExcel error:", error);
+    return {
+      success: false,
+      message: error?.message || "Failed to import employees from Excel.",
+      importedCount: 0,
+      updatedCount: 0,
+      skippedCount: 0,
+      errors: [],
+    };
   }
 }
