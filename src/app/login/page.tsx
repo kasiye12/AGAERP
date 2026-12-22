@@ -1,176 +1,95 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { useCompanySettings } from "@/components/common/useCompanySettings";
 import { NetworkStatusBadge } from "@/components/common/NetworkStatusBadge";
+import { gregorianToEthiopian, getEthiopianPayrollMonthName } from "@/lib/ethiopianCalendar";
 import {
   ShieldCheck,
   User,
   Lock,
   Eye,
   EyeOff,
-  Sparkles,
   ArrowRight,
   HardHat,
-  FileCheck2,
   Package,
   DollarSign,
-  Briefcase,
   Users,
   Shield,
   Loader2,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  HelpCircle,
+  Calendar,
+  Building2,
+  AlertCircle,
+  KeyRound,
 } from "lucide-react";
 
-interface DemoPersona {
+interface QuickRoleProfile {
   username: string;
   name: string;
-  amharicName: string;
-  role: string;
-  roleAmharic: string;
-  department: string;
-  icon: React.ReactNode;
-  color: string;
-  badge: string;
-  description: string;
+  roleTitle: string;
+  group: "EXEC" | "HR_FIN" | "OPS";
 }
 
-const DEMO_PERSONAS: DemoPersona[] = [
-  {
-    username: "admin",
-    name: "System Administrator",
-    amharicName: "ሲስተም አስተዳዳሪ",
-    role: "System Administrator",
-    roleAmharic: "የስርዓቱ ዋና ኃላፊ",
-    department: "Executive IT Directorate",
-    icon: <Shield className="w-4 h-4 text-rose-500" />,
-    color: "border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/20 hover:border-rose-400",
-    badge: "Full Control",
-    description: "System kernel, RBAC roles, database telemetry, and global configurations.",
-  },
-  {
-    username: "abebe",
-    name: "Abebe Kebede",
-    amharicName: "አበበ ከበደ",
-    role: "Senior Project Manager",
-    roleAmharic: "ዋና የፕሮጀክት ስራ አስኪያጅ",
-    department: "Project Operations",
-    icon: <HardHat className="w-4 h-4 text-blue-500" />,
-    color: "border-blue-200 dark:border-blue-900/60 bg-blue-50/50 dark:bg-blue-950/20 hover:border-blue-400",
-    badge: "Site Diary & MRs",
-    description: "Civil projects, daily diary (OF-028), site progress S-curves, and material requests.",
-  },
-  {
-    username: "tariku",
-    name: "Tariku Tesfaye",
-    amharicName: "ታሪኩ ተስፋዬ",
-    role: "Site Resident Engineer",
-    roleAmharic: "ሳይት ሬዚደንት መሃንዲስ",
-    department: "Site QA/QC Engineering",
-    icon: <FileCheck2 className="w-4 h-4 text-cyan-500" />,
-    color: "border-cyan-200 dark:border-cyan-900/60 bg-cyan-50/50 dark:bg-cyan-950/20 hover:border-cyan-400",
-    badge: "QC & Instructions",
-    description: "Field instructions (SI-01), lab quality tests (QC-01), and joint measurements (MS-01).",
-  },
-  {
-    username: "tigist",
-    name: "Tigist Haile",
-    amharicName: "ትዕግስት ኃይሌ",
-    role: "Site Storekeeper",
-    roleAmharic: "የሳይት እቃ ግምጃ ቤት ኃላፊ",
-    department: "Supply Chain & Materials",
-    icon: <Package className="w-4 h-4 text-emerald-500" />,
-    color: "border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20 hover:border-emerald-400",
-    badge: "M-19 SIV & Stock",
-    description: "Store inventory, bin cards, daily deliveries (OF-033), and store issue vouchers.",
-  },
-  {
-    username: "sara",
-    name: "Sara Tadesse",
-    amharicName: "ሳራ ታደሰ",
-    role: "Senior Project Accountant",
-    roleAmharic: "ዋና የፕሮጀክት ሂሳብ ሹም",
-    department: "Finance & Accounts Payable",
-    icon: <DollarSign className="w-4 h-4 text-green-500" />,
-    color: "border-green-200 dark:border-green-900/60 bg-green-50/50 dark:bg-green-950/20 hover:border-green-400",
-    badge: "PV-01 & Tax",
-    description: "General ledger, payment vouchers (PV-01), withholding tax receipts, and petty cash.",
-  },
-  {
-    username: "ermias",
-    name: "Ermias Assefa",
-    amharicName: "ኤርሚያስ አሰፋ",
-    role: "Commercial Director",
-    roleAmharic: "የንግድና ኮንትራት ዳይሬክተር",
-    department: "Contracts & Commercial",
-    icon: <Briefcase className="w-4 h-4 text-purple-500" />,
-    color: "border-purple-200 dark:border-purple-900/60 bg-purple-50/50 dark:bg-purple-950/20 hover:border-purple-400",
-    badge: "FIDIC & Subcontracts",
-    description: "Interim IPCs (OF-060), subcontracts (SUB-01), variations (VO), and claims (Cl. 20.1).",
-  },
-  {
-    username: "chala",
-    name: "Chala Bekele",
-    amharicName: "ጫላ በቀለ",
-    role: "Finance Director (CFO)",
-    roleAmharic: "የፋይናንስና ንብረት ዳይሬክተር",
-    department: "Executive Treasury",
-    icon: <Users className="w-4 h-4 text-indigo-500" />,
-    color: "border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/50 dark:bg-indigo-950/20 hover:border-indigo-400",
-    badge: "Executive Sign-Off",
-    description: "High-value payment vouchers, IFRS financial statements, and corporate banking.",
-  },
-  {
-    username: "alazar",
-    name: "Alazar Mengistu",
-    amharicName: "አልአዛር መንግስቱ",
-    role: "Chief Internal Auditor",
-    roleAmharic: "ዋና የውስጥ ኦዲተር",
-    department: "Supervision & Governance",
-    icon: <ShieldCheck className="w-4 h-4 text-amber-500" />,
-    color: "border-amber-200 dark:border-amber-900/60 bg-amber-50/50 dark:bg-amber-950/20 hover:border-amber-400",
-    badge: "OFAG Compliance",
-    description: "Immutable audit logs, material disposal inspections (MD-01), and compliance audit trails.",
-  },
+const QUICK_ROLE_PROFILES: QuickRoleProfile[] = [
+  { username: "admin", name: "System Admin", roleTitle: "System Administrator", group: "EXEC" },
+  { username: "ermias", name: "Ermias Assefa", roleTitle: "Commercial Director", group: "EXEC" },
+  { username: "chala", name: "Chala Bekele", roleTitle: "Finance Director (CFO)", group: "HR_FIN" },
+  { username: "kasiye", name: "Kasiye", roleTitle: "HR Director", group: "HR_FIN" },
+  { username: "sara", name: "Sara Tadesse", roleTitle: "Senior Accountant", group: "HR_FIN" },
+  { username: "alazar", name: "Alazar Mengistu", roleTitle: "Chief Internal Auditor", group: "HR_FIN" },
+  { username: "abebe", name: "Abebe Kebede", roleTitle: "Project Manager", group: "OPS" },
+  { username: "tariku", name: "Tariku Tesfaye", roleTitle: "Resident Engineer", group: "OPS" },
+  { username: "tigist", name: "Tigist Haile", roleTitle: "Site Storekeeper", group: "OPS" },
 ];
-
-const PERSONA_META: Record<
-  string,
-  { group: "EXEC" | "OPS" | "FIN_AUDIT"; doaBadge: string }
-> = {
-  admin: { group: "EXEC", doaBadge: "L5 Unlimited" },
-  ermias: { group: "EXEC", doaBadge: "L4 • 12M ETB" },
-  chala: { group: "FIN_AUDIT", doaBadge: "L5 • 15M ETB" },
-  abebe: { group: "OPS", doaBadge: "L3 • 5M ETB" },
-  tariku: { group: "OPS", doaBadge: "L2 • 2M ETB" },
-  tigist: { group: "OPS", doaBadge: "L2 • 300K ETB" },
-  sara: { group: "FIN_AUDIT", doaBadge: "L3 • 1.5M ETB" },
-  alazar: { group: "FIN_AUDIT", doaBadge: "Audit Read-Only" },
-};
 
 export default function LoginPage() {
   const companySettings = useCompanySettings();
+  const router = useRouter();
+
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [capsLockOn, setCapsLockOn] = useState(false);
-  const [personaGroup, setPersonaGroup] = useState<"ALL" | "EXEC" | "OPS" | "FIN_AUDIT">("ALL");
+  const [showSupportTip, setShowSupportTip] = useState(false);
+  const [showRoleDrawer, setShowRoleDrawer] = useState(false);
+  const [roleGroup, setRoleGroup] = useState<"ALL" | "EXEC" | "HR_FIN" | "OPS">("ALL");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [selectedPersona, setSelectedPersona] = useState<string | null>(null);
-  const router = useRouter();
 
-  const handleLogin = async (e?: React.FormEvent, customUser?: string, customPass?: string) => {
+  const ethDateLabel = useMemo(() => {
+    try {
+      const eth = gregorianToEthiopian(new Date());
+      return `${getEthiopianPayrollMonthName(eth.month)} ${eth.day}, ${eth.year} ዓ.ም`;
+    } catch {
+      return "";
+    }
+  }, []);
+
+  const handleLogin = async (
+    e?: React.FormEvent,
+    customUser?: string,
+    customPass?: string
+  ) => {
     if (e) e.preventDefault();
     setError("");
     setIsSubmitting(true);
 
-    const loginUser = (customUser || username).trim();
-    const loginPass = customPass || password;
+    const loginUser = (customUser ?? username).trim();
+    const loginPass = customPass ?? password;
+
+    if (!loginUser || !loginPass) {
+      setError("Please enter both your username and password.");
+      setIsSubmitting(false);
+      return;
+    }
 
     try {
       const res = await signIn("credentials", {
@@ -180,338 +99,421 @@ export default function LoginPage() {
       });
 
       if (res?.error) {
-        setError("Invalid username or password, or account suspended. Please verify your credentials.");
+        setError(
+          "Authentication failed. Verify your username and password, or confirm your account is active."
+        );
         setIsSubmitting(false);
-      } else {
-        let target = "/";
-        if (typeof window !== "undefined") {
-          const cb = new URLSearchParams(window.location.search).get("callbackUrl");
-          if (cb && cb.startsWith("/") && !cb.startsWith("//")) {
-            target = cb;
-          }
-        }
-        router.push(target);
-        router.refresh();
+        return;
       }
+
+      let target = "/";
+      if (typeof window !== "undefined") {
+        const cb = new URLSearchParams(window.location.search).get("callbackUrl");
+        if (cb && cb.startsWith("/") && !cb.startsWith("//")) {
+          target = cb;
+        }
+      }
+      router.push(target);
+      router.refresh();
     } catch {
-      setError("An unexpected authentication error occurred. Please try again.");
+      setError("Unable to reach the authentication service. Please try again.");
       setIsSubmitting(false);
     }
   };
 
-  const handleSelectPersona = (persona: DemoPersona, mode: "LOGIN" | "FILL" = "LOGIN") => {
-    const defaultPass = persona.username === "admin" ? "admin123" : "password123";
-    setUsername(persona.username);
-    setPassword(defaultPass);
-    setSelectedPersona(persona.username);
+  const handleQuickRoleSelect = (profile: QuickRoleProfile, autoSignIn: boolean) => {
+    const pass = profile.username === "admin" ? "admin123" : "password123";
+    setUsername(profile.username);
+    setPassword(pass);
     setError("");
-    if (mode === "LOGIN") {
-      handleLogin(undefined, persona.username, defaultPass);
+    if (autoSignIn) {
+      handleLogin(undefined, profile.username, pass);
     }
   };
 
-  const visiblePersonas = DEMO_PERSONAS.filter((p) => {
-    if (personaGroup === "ALL") return true;
-    return PERSONA_META[p.username]?.group === personaGroup;
-  });
+  const filteredRoles = QUICK_ROLE_PROFILES.filter(
+    (r) => roleGroup === "ALL" || r.group === roleGroup
+  );
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between p-4 sm:p-6 lg:p-8 relative overflow-hidden">
-      {/* Ambient Architectural Glow */}
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between relative overflow-hidden">
+      {/* Subtle Enterprise Grid & Architectural Backdrop */}
+      <div
+        className="pointer-events-none fixed inset-0 opacity-[0.04]"
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, #94a3b8 1px, transparent 1px), linear-gradient(to bottom, #94a3b8 1px, transparent 1px)",
+          backgroundSize: "40px 40px",
+        }}
+      />
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -top-40 -left-32 w-96 h-96 rounded-full bg-blue-600/15 blur-3xl" />
-        <div className="absolute -bottom-40 -right-32 w-[28rem] h-[28rem] rounded-full bg-emerald-600/10 blur-3xl" />
+        <div className="absolute -top-48 -left-40 w-[30rem] h-[30rem] rounded-full bg-blue-600/12 blur-3xl" />
+        <div className="absolute -bottom-48 -right-40 w-[30rem] h-[30rem] rounded-full bg-indigo-600/10 blur-3xl" />
       </div>
 
-      {/* Top Header Bar */}
-      <header className="relative z-10 max-w-7xl w-full mx-auto flex items-center justify-between py-2 border-b border-slate-800/70 pb-4">
-        <div className="flex items-center gap-3.5">
-          <CompanyLogo size={40} className="shadow-lg" showRing />
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm sm:text-base font-black tracking-tight text-white">
-                {companySettings.companyNameEn}
-              </span>
-              <span className="hidden md:inline-block px-2 py-0.5 rounded-md bg-blue-500/15 text-blue-300 border border-blue-500/30 font-mono text-[10px] font-bold">
-                ERP v2.6
-              </span>
+      {/* Top Enterprise Bar */}
+      <header className="relative z-10 w-full border-b border-slate-800/80 bg-slate-950/70 backdrop-blur-md">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <CompanyLogo size={38} showRing />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-sm sm:text-base font-bold tracking-tight text-white truncate">
+                  {companySettings.companyNameEn}
+                </span>
+                <span className="hidden md:inline-flex items-center px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/25 font-mono text-[10px] font-semibold">
+                  ENTERPRISE ERP
+                </span>
+              </div>
+              {companySettings.companyNameAm && (
+                <span className="text-[11px] text-amber-400/90 font-semibold block truncate">
+                  {companySettings.companyNameAm}
+                </span>
+              )}
             </div>
-            <span className="text-[11px] text-amber-400 font-bold tracking-wider block">
-              {companySettings.companyNameAm}
-            </span>
           </div>
-        </div>
 
-        <div className="flex items-center gap-3">
-          <NetworkStatusBadge />
-          <Link
-            href="/verify"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-200 hover:text-white bg-slate-900 hover:bg-slate-800 border border-slate-700 transition-all shadow-xs"
-            title="Public Document Verification Portal"
-          >
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            <span className="hidden sm:inline">Verify Document (QR)</span>
-          </Link>
+          <div className="flex items-center gap-2.5 shrink-0">
+            {ethDateLabel && (
+              <div className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-slate-300 font-medium">
+                <Calendar className="w-3.5 h-3.5 text-amber-400" />
+                <span>{ethDateLabel}</span>
+              </div>
+            )}
+            <NetworkStatusBadge />
+            <Link
+              href="/verify"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:text-white bg-slate-900 hover:bg-slate-800 border border-slate-700/80 transition-colors"
+              title="Verify official QR-signed documents"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+              <span className="hidden sm:inline">Verify Document</span>
+            </Link>
+          </div>
         </div>
       </header>
 
-      {/* Center Body Grid */}
-      <main className="relative z-10 max-w-7xl w-full mx-auto my-auto py-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-        {/* Left Column: Executive Identity Authentication Card */}
-        <div className="lg:col-span-5 w-full max-w-md mx-auto flex flex-col justify-center">
-          <div className="bg-slate-900/90 backdrop-blur-xl rounded-3xl p-7 sm:p-8 shadow-2xl border border-slate-800 text-white space-y-6">
-            <div className="text-center space-y-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[11px] font-bold font-mono">
-                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                <span>{companySettings.grade}</span>
-              </div>
-              <h1 className="text-2xl font-black tracking-tight text-white">
-                Executive Command Access
-              </h1>
-              <p className="text-xs text-amber-400/90 font-semibold">
-                {companySettings.mottoEn}
-              </p>
-              <p className="text-xs text-slate-400">
-                Authenticate with your corporate ERP credentials or choose an RBAC role profile.
-              </p>
-            </div>
-
-            {error && (
-              <div className="p-3.5 rounded-xl bg-rose-950/70 border border-rose-700/80 text-rose-200 text-xs font-medium flex items-start gap-2.5">
-                <span className="font-black text-rose-400">✕</span>
-                <span>{error}</span>
-              </div>
-            )}
-
-            <form onSubmit={(e) => handleLogin(e)} className="space-y-4">
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-300 mb-1.5">
-                  Username / የተጠቃሚ ስም
-                </label>
-                <div className="relative">
-                  <User className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="text"
-                    required
-                    autoComplete="username"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    placeholder="e.g. admin, abebe, ermias, chala"
-                    className="w-full pl-10 pr-4 py-2.5 bg-slate-950/80 border border-slate-700 rounded-xl text-xs font-medium text-white placeholder-slate-500 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                    Password / የይለፍ ቃል
-                  </label>
-                  {capsLockOn && (
-                    <span className="text-[10px] font-bold text-amber-400 font-mono">
-                      CAPS LOCK ON
-                    </span>
-                  )}
-                </div>
-                <div className="relative">
-                  <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    required
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    onKeyUp={(e) => setCapsLockOn(e.getModifierState("CapsLock"))}
-                    placeholder="••••••••••••"
-                    className="w-full pl-10 pr-10 py-2.5 bg-slate-950/80 border border-slate-700 rounded-xl text-xs font-medium text-white placeholder-slate-500 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
-                    title={showPassword ? "Hide password" : "Show password"}
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full py-3 px-4 rounded-xl text-xs font-black uppercase tracking-wider text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 active:scale-[0.99] disabled:opacity-60 transition-all shadow-lg shadow-blue-950/60 flex items-center justify-center gap-2 mt-2 cursor-pointer"
-              >
-                {isSubmitting ? (
+      {/* Main Split Workspace */}
+      <main className="relative z-10 flex-1 flex items-center justify-center px-4 sm:px-6 py-8 lg:py-12">
+        <div className="max-w-6xl w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+          {/* Left Column: Corporate Identity & Suite Architecture */}
+          <div className="lg:col-span-6 space-y-6">
+            <div className="space-y-3">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/25 text-[11px] font-semibold">
+                <Building2 className="w-3.5 h-3.5 text-amber-400" />
+                <span>{companySettings.grade || "Grade 1 General Contractor"}</span>
+                {companySettings.showIsoBadges !== false && (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Authenticating Session...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Enter Command Center</span>
-                    <ArrowRight className="w-4 h-4" />
+                    <span className="text-slate-600">&bull;</span>
+                    <span className="font-mono">ISO 9001:2015</span>
                   </>
                 )}
-              </button>
-            </form>
+              </div>
 
-            {/* Security & Governance Metadata Footer */}
-            <div className="pt-4 border-t border-slate-800 space-y-2.5">
-              <div className="flex items-center justify-between text-[11px] text-slate-400">
-                <span className="font-mono text-slate-400">
-                  Demo: <code className="text-slate-200">password123</code> (admin: <code className="text-slate-200">admin123</code>)
-                </span>
-                <span className="text-emerald-400 font-bold flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>JWT Protected</span>
-                </span>
-              </div>
-              <div className="grid grid-cols-3 gap-2 text-[10px] font-semibold text-center">
-                <div className="py-1.5 px-2 rounded-lg bg-slate-950/70 border border-slate-800 text-slate-300">
-                  15 Canonical Roles
-                </div>
-                <div className="py-1.5 px-2 rounded-lg bg-slate-950/70 border border-slate-800 text-slate-300">
-                  5-Tier DoA Matrix
-                </div>
-                <div className="py-1.5 px-2 rounded-lg bg-slate-950/70 border border-slate-800 text-slate-300">
-                  Four-Eyes SoD
-                </div>
-              </div>
+              <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white leading-[1.15]">
+                Unified Construction Operations &amp; Financial Governance
+              </h1>
+              <p className="text-sm text-slate-300 leading-relaxed max-w-xl">
+                Centralized enterprise resource planning engineered for Ethiopian contracting standards—integrating site engineering, IFRS accounting, MoF inventory control, and statutory payroll compliance.
+              </p>
             </div>
-          </div>
-        </div>
 
-        {/* Right Column: Categorized 1-Click RBAC Role Switcher */}
-        <div className="lg:col-span-7 flex flex-col justify-center">
-          <div className="bg-slate-900/75 backdrop-blur-xl rounded-3xl p-6 sm:p-7 border border-slate-800 shadow-2xl space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-base sm:text-lg font-black text-white tracking-tight">
-                    RBAC Role Switcher (የሙከራ ተጠቃሚዎች)
-                  </h2>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-blue-300 bg-blue-500/15 px-2 py-0.5 rounded-md border border-blue-500/30">
-                    1-Click Persona Access
-                  </span>
+            {/* 4 Core ERP Pillars */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="p-4 rounded-2xl bg-slate-900/70 border border-slate-800/90 space-y-1.5">
+                <div className="flex items-center gap-2 text-blue-400">
+                  <HardHat className="w-4 h-4" />
+                  <span className="text-xs font-bold text-white">Engineering &amp; Projects</span>
                 </div>
-                <p className="text-xs text-slate-400 mt-1">
-                  Launch directly into an executive, engineering, treasury, or audit workspace with enforced DoA ceilings.
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  BOQ tracking, FIDIC IPCs, site daily diary, QC labs, and joint measurements.
                 </p>
               </div>
 
-              {/* Category Tabs */}
-              <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-950/90 border border-slate-800 text-[11px] font-bold shrink-0">
-                {(
-                  [
-                    { id: "ALL", label: `All (${DEMO_PERSONAS.length})` },
-                    { id: "EXEC", label: "Executive" },
-                    { id: "OPS", label: "Site & Supply" },
-                    { id: "FIN_AUDIT", label: "Finance & Audit" },
-                  ] as const
-                ).map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setPersonaGroup(tab.id)}
-                    className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
-                      personaGroup === tab.id
-                        ? "bg-blue-600 text-white"
-                        : "text-slate-400 hover:text-slate-200"
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
+              <div className="p-4 rounded-2xl bg-slate-900/70 border border-slate-800/90 space-y-1.5">
+                <div className="flex items-center gap-2 text-emerald-400">
+                  <DollarSign className="w-4 h-4" />
+                  <span className="text-xs font-bold text-white">Finance &amp; IFRS Ledger</span>
+                </div>
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  Double-entry GL journals, check printing, AP/AR, VAT &amp; WHT declarations.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-slate-900/70 border border-slate-800/90 space-y-1.5">
+                <div className="flex items-center gap-2 text-amber-400">
+                  <Package className="w-4 h-4" />
+                  <span className="text-xs font-bold text-white">Supply Chain &amp; Assets</span>
+                </div>
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  MoF Model 19–23 store vouchers, procurement workflows, and heavy equipment logs.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-slate-900/70 border border-slate-800/90 space-y-1.5">
+                <div className="flex items-center gap-2 text-purple-400">
+                  <Users className="w-4 h-4" />
+                  <span className="text-xs font-bold text-white">HR &amp; Ethiopian Payroll</span>
+                </div>
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  Schedule &apos;A&apos; PAYE tax, POEPA pension, retirement alerts, and daily manpower.
+                </p>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {visiblePersonas.map((p) => {
-                const isSelected = selectedPersona === p.username;
-                const meta = PERSONA_META[p.username];
-                return (
-                  <div
-                    key={p.username}
-                    className={`rounded-2xl border bg-slate-950/80 border-slate-800 hover:border-blue-500/60 hover:bg-slate-900/90 transition-all p-3.5 flex flex-col justify-between ${
-                      isSelected ? "ring-2 ring-blue-500 border-blue-500" : ""
-                    }`}
+            {/* Governance Badges */}
+            <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-slate-400">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900/80 border border-slate-800">
+                <Shield className="w-3.5 h-3.5 text-emerald-400" />
+                Role-Based Access Control (RBAC)
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900/80 border border-slate-800">
+                <CheckCircle2 className="w-3.5 h-3.5 text-blue-400" />
+                Immutable Audit Trail
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900/80 border border-slate-800">
+                <KeyRound className="w-3.5 h-3.5 text-amber-400" />
+                Multi-Tier Workflow Sign-Off
+              </span>
+            </div>
+          </div>
+
+          {/* Right Column: Clean Corporate Sign-In Card */}
+          <div className="lg:col-span-6 w-full max-w-md mx-auto lg:ml-auto">
+            <div className="bg-slate-900/95 backdrop-blur-xl rounded-3xl p-7 sm:p-8 shadow-2xl border border-slate-800 space-y-6">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-blue-400">
+                    Authorized Portal Sign-In
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-400">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    Encrypted Session
+                  </span>
+                </div>
+                <h2 className="text-2xl font-black text-white tracking-tight">
+                  Sign in to your account
+                </h2>
+                <p className="text-xs text-slate-400">
+                  ወደ ድርጅቱ የኢአርፒ ሲስተም በመለያዎ ይግቡ
+                </p>
+              </div>
+
+              {error && (
+                <div
+                  role="alert"
+                  className="p-3.5 rounded-xl bg-rose-950/70 border border-rose-700/80 text-rose-200 text-xs font-medium flex items-start gap-2.5"
+                >
+                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              <form onSubmit={(e) => handleLogin(e)} className="space-y-4">
+                <div>
+                  <label
+                    htmlFor="erp-username"
+                    className="block text-xs font-semibold text-slate-200 mb-1.5"
                   >
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2.5">
-                          <div className="p-2 rounded-xl bg-slate-900 border border-slate-700/80 shrink-0">
-                            {p.icon}
-                          </div>
-                          <div>
-                            <span className="font-bold text-xs text-white block">
-                              {p.name}
-                            </span>
-                            <span className="text-[10px] font-medium text-slate-400 block">
-                              {p.amharicName} &bull;{" "}
-                              <code className="font-mono font-bold text-blue-400">
-                                @{p.username}
-                              </code>
-                            </span>
-                          </div>
-                        </div>
-                        <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-800 text-slate-200 border border-slate-700 shrink-0">
-                          {p.badge}
+                    Username <span className="text-slate-400 font-normal">/ የተጠቃሚ ስም</span>
+                  </label>
+                  <div className="relative">
+                    <User className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      id="erp-username"
+                      type="text"
+                      required
+                      autoFocus
+                      autoComplete="username"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      placeholder="Enter your ERP username"
+                      className="w-full pl-10 pr-4 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label
+                      htmlFor="erp-password"
+                      className="block text-xs font-semibold text-slate-200"
+                    >
+                      Password <span className="text-slate-400 font-normal">/ የይለፍ ቃል</span>
+                    </label>
+                    <div className="flex items-center gap-2">
+                      {capsLockOn && (
+                        <span className="text-[10px] font-bold text-amber-400 font-mono">
+                          CAPS LOCK ON
                         </span>
-                      </div>
-
-                      <p className="text-[11px] text-slate-300 mt-2.5 leading-snug line-clamp-2">
-                        {p.description}
-                      </p>
-                    </div>
-
-                    <div className="mt-3 pt-2.5 border-t border-slate-800/90 flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-mono font-semibold text-emerald-400">
-                        {meta?.doaBadge || p.department}
-                      </span>
-
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleSelectPersona(p, "FILL")}
-                          className="px-2 py-1 rounded-lg text-[10px] font-semibold text-slate-300 hover:text-white bg-slate-900 hover:bg-slate-800 border border-slate-700 transition cursor-pointer"
-                          title="Populate login form without auto-submitting"
-                        >
-                          Fill
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleSelectPersona(p, "LOGIN")}
-                          disabled={isSubmitting}
-                          className="px-2.5 py-1 rounded-lg text-[10px] font-bold text-white bg-blue-600 hover:bg-blue-500 transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                        >
-                          <span>Sign In</span>
-                          <ArrowRight className="w-3 h-3" />
-                        </button>
-                      </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setShowSupportTip((v) => !v)}
+                        className="text-[11px] font-medium text-blue-400 hover:text-blue-300 inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <HelpCircle className="w-3 h-3" />
+                        Reset Access?
+                      </button>
                     </div>
                   </div>
-                );
-              })}
+                  <div className="relative">
+                    <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      id="erp-password"
+                      type={showPassword ? "text" : "password"}
+                      required
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      onKeyUp={(e) => setCapsLockOn(e.getModifierState("CapsLock"))}
+                      placeholder="Enter your password"
+                      className="w-full pl-10 pr-10 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                {showSupportTip && (
+                  <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-[11px] text-slate-300 leading-relaxed">
+                    For password resets or role changes, contact your{" "}
+                    <strong className="text-white">System Administrator</strong> or{" "}
+                    <strong className="text-white">ICT Support Desk</strong>. All credential events are audited.
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="w-full py-3 px-4 rounded-xl text-xs font-bold uppercase tracking-wider text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 active:scale-[0.99] disabled:opacity-60 transition-all shadow-lg shadow-blue-950/60 flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Signing In...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Sign In to Workspace</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </button>
+              </form>
+
+              {/* Collapsible Role Evaluation Drawer (Hidden by Default for Clean ERP UX) */}
+              <div className="pt-4 border-t border-slate-800/90 space-y-3">
+                <button
+                  type="button"
+                  onClick={() => setShowRoleDrawer((v) => !v)}
+                  className="w-full flex items-center justify-between text-[11px] font-semibold text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
+                >
+                  <span>Training / Sandbox Role Switcher</span>
+                  {showRoleDrawer ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
+                </button>
+
+                {showRoleDrawer && (
+                  <div className="space-y-2.5 pt-1">
+                    <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-950 border border-slate-800 text-[10px] font-bold">
+                      {(
+                        [
+                          { id: "ALL", label: "All" },
+                          { id: "EXEC", label: "Executive" },
+                          { id: "HR_FIN", label: "HR & Finance" },
+                          { id: "OPS", label: "Site Ops" },
+                        ] as const
+                      ).map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => setRoleGroup(t.id)}
+                          className={`flex-1 py-1 rounded-md cursor-pointer transition-colors ${
+                            roleGroup === t.id
+                              ? "bg-blue-600 text-white"
+                              : "text-slate-400 hover:text-slate-200"
+                          }`}
+                        >
+                          {t.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="max-h-52 overflow-y-auto space-y-1.5 pr-1">
+                      {filteredRoles.map((profile) => (
+                        <div
+                          key={profile.username}
+                          className="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-950/90 border border-slate-800 hover:border-slate-700 text-[11px]"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-semibold text-white truncate">
+                              {profile.name}{" "}
+                              <span className="font-mono text-blue-400 text-[10px]">
+                                @{profile.username}
+                              </span>
+                            </div>
+                            <div className="text-[10px] text-slate-400 truncate">
+                              {profile.roleTitle}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleQuickRoleSelect(profile, false)}
+                              className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10px] font-semibold text-slate-300 hover:text-white cursor-pointer"
+                            >
+                              Fill
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isSubmitting}
+                              onClick={() => handleQuickRoleSelect(profile, true)}
+                              className="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-500 text-[10px] font-bold text-white cursor-pointer disabled:opacity-50"
+                            >
+                              Enter
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>
       </main>
 
-      {/* Footer */}
-      <footer className="relative z-10 max-w-7xl w-full mx-auto py-3 border-t border-slate-800/70 text-center text-xs text-slate-400 flex flex-col sm:flex-row items-center justify-between gap-2">
-        <span>
-          &copy; 2026 {companySettings.companyNameEn}. All rights reserved.
-        </span>
-        <div className="flex items-center gap-3 flex-wrap justify-center text-[11px]">
-          <span>EBCS &amp; ISO 9001:2015</span>
-          <span className="text-slate-600">&bull;</span>
-          <span>FIDIC Conditions</span>
-          <span className="text-slate-600">&bull;</span>
-          <span>IFRS IAS 16 &amp; POEPA 18%</span>
-          <span className="text-slate-600">&bull;</span>
-          <Link href="/verify" className="text-blue-400 hover:text-blue-300 hover:underline font-semibold">
-            Public Document Verification
-          </Link>
+      {/* Enterprise Compliance Footer */}
+      <footer className="relative z-10 w-full border-t border-slate-800/80 bg-slate-950/70">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-400">
+          <span>
+            &copy; {new Date().getFullYear()} {companySettings.companyNameEn}. All rights reserved.
+          </span>
+          <div className="flex items-center gap-3 flex-wrap justify-center">
+            <span>ISO 9001:2015</span>
+            <span className="text-slate-700">&bull;</span>
+            <span>FIDIC &amp; PPA Compliance</span>
+            <span className="text-slate-700">&bull;</span>
+            <span>IFRS &amp; POEPA 1268/2022</span>
+            <span className="text-slate-700">&bull;</span>
+            <Link
+              href="/verify"
+              className="text-blue-400 hover:text-blue-300 hover:underline font-semibold"
+            >
+              QR Document Verification
+            </Link>
+          </div>
         </div>
       </footer>
     </div>
