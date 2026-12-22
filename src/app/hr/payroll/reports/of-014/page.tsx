@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
+import { getPayrollPermissions } from "@/lib/permissions";
 import { gregorianToEthiopian, getEthiopianPayrollMonthName } from "@/lib/ethiopianCalendar";
 import { getCompanySettings } from "@/lib/companySettings";
 import { OF014ClientView, SerializedOF014PayrollRecord, AvailablePeriod } from "./OF014ClientView";
@@ -26,6 +27,10 @@ export default async function OF014MasterPayrollReportPage(props: OF014PageProps
   }
 
   const userId = (session.user as any)?.id;
+  const payrollPerms = await getPayrollPermissions(userId);
+  if (!payrollPerms.canView) {
+    redirect("/unauthorized?from=/hr/payroll/reports/of-014&module=HR");
+  }
   const accessibleProjectIds = userId
     ? await getUserAccessibleProjectIds(userId, "VIEW_FINANCIALS")
     : null;
@@ -124,29 +129,42 @@ export default async function OF014MasterPayrollReportPage(props: OF014PageProps
 
   const serializedRecords: SerializedOF014PayrollRecord[] = rawRecords.map((rec) => {
     const basic = Number(rec.basicSalary) || 0;
-    const allowances = Number(rec.allowances) || 0;
+    const rawAllowances = Number(rec.allowances) || 0;
+    const storedTr = Number((rec as any).transportAllowance || 0);
+    const storedOther = Number((rec as any).otherAllowances || 0);
+    const hasSplit = storedTr > 0 || storedOther > 0;
+    const transportAllowance = hasSplit ? storedTr : Math.min(rawAllowances, 2200);
+    const otherAllowances = hasSplit ? storedOther : Math.max(0, rawAllowances - transportAllowance);
+    const overtimePay = Number((rec as any).overtimePay || 0);
+    const bonusAmount = Number((rec as any).bonusAmount || 0);
+    const absenceDeduction = Number((rec as any).absenceDeduction || 0);
+    const otherDeductions = Number((rec as any).otherDeductions || 0);
+    const allowances = (hasSplit ? transportAllowance + otherAllowances : rawAllowances) + overtimePay + bonusAmount;
     const nonTaxablePerDiem = Number(rec.nonTaxablePerDiem) || 0;
     const taxablePerDiemExcess = Number(rec.taxablePerDiemExcess) || 0;
     const grossEarnings = basic + allowances + taxablePerDiemExcess;
     const incomeTax = Number(rec.taxAmount) || 0;
 
-    // POESSA Proclamation 1268/2022: 7% employee, 11% employer
-    const empPension = Number(rec.employeePension) > 0
+    // POEPA Proclamation 1268/2022 (respects configured rates & exemptions)
+    const empRate = Number((rec as any).employeePensionRate ?? rec.employee.employeePensionRate ?? 7);
+    const orgRate = Number((rec as any).employerPensionRate ?? rec.employee.employerPensionRate ?? 11);
+    const empPension = rec.isPensionExempt
+      ? 0
+      : rec.employeePension !== null && rec.employeePension !== undefined
       ? Number(rec.employeePension)
-      : rec.isPensionExempt
-      ? 0
-      : Math.round(basic * 0.07 * 100) / 100;
+      : Math.round(basic * (empRate / 100) * 100) / 100;
 
-    const empyrPension = Number(rec.employerPension) > 0
-      ? Number(rec.employerPension)
-      : rec.isPensionExempt
+    const empyrPension = rec.isPensionExempt
       ? 0
-      : Math.round(basic * 0.11 * 100) / 100;
+      : rec.employerPension !== null && rec.employerPension !== undefined
+      ? Number(rec.employerPension)
+      : Math.round(basic * (orgRate / 100) * 100) / 100;
 
     const totalPension = empPension + empyrPension;
     const loanDeduction = Number(rec.loanDeduction) || 0;
-    const otherDeductions = Number(rec.deductions) || 0;
-    const totalDeductions = incomeTax + empPension + loanDeduction + otherDeductions;
+    const totalOtherDeductions = Math.round((absenceDeduction + otherDeductions) * 100) / 100;
+    const totalDeductions =
+      Math.round((incomeTax + empPension + loanDeduction + totalOtherDeductions) * 100) / 100;
     const netPay = Number(rec.netPay) > 0 ? Number(rec.netPay) : Math.max(0, grossEarnings - totalDeductions);
 
     return {
@@ -180,7 +198,7 @@ export default async function OF014MasterPayrollReportPage(props: OF014PageProps
       employerPension: empyrPension,
       totalPension,
       loanDeduction,
-      otherDeductions,
+      otherDeductions: totalOtherDeductions,
       totalDeductions,
       netPay,
       bankName: rec.employee.bankAccount ? "Commercial Bank of Ethiopia (CBE)" : "Cash / On-Site Pay",

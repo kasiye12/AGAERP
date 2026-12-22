@@ -9,6 +9,7 @@ import { formatBilingualPayrollPeriod, getEthiopianPayrollMonthName } from "@/li
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { checkUserProjectAccess } from "@/lib/projectAccess";
+import { getPayrollPermissions } from "@/lib/permissions";
 import { getCompanySettings } from "@/lib/companySettings";
 import { calculateEmployeeAge } from "@/lib/ethiopianPayrollTax";
 
@@ -23,6 +24,10 @@ export default async function PayslipDetailPage({
   }
 
   const userId = (session.user as any)?.id;
+  const payrollPerms = await getPayrollPermissions(userId);
+  if (!payrollPerms.canView) {
+    redirect("/unauthorized?from=/hr/payroll&module=HR");
+  }
   const { id } = await params;
 
   const [record, companySetting] = await Promise.all([
@@ -46,38 +51,56 @@ export default async function PayslipDetailPage({
     }
   }
   const basic = Number(record.basicSalary);
-  const allowances = Number(record.allowances);
+  const rawAllowances = Number(record.allowances);
+  const storedTr = Number((record as any).transportAllowance || 0);
+  const storedOther = Number((record as any).otherAllowances || 0);
+  const hasSplit = storedTr > 0 || storedOther > 0;
+  const transportAllowance = hasSplit ? storedTr : Math.min(rawAllowances, 2200);
+  const otherAllowances = hasSplit ? storedOther : Math.max(0, rawAllowances - transportAllowance);
+  const allowances = hasSplit
+    ? Math.round((transportAllowance + otherAllowances) * 100) / 100
+    : rawAllowances;
+  const overtimePay = Number((record as any).overtimePay || 0);
+  const overtimeHours = Number((record as any).overtimeHours || 0);
+  const bonusAmount = Number((record as any).bonusAmount || 0);
+  const absenceDays = Number((record as any).absenceDays || 0);
+  const absenceDeduction = Number((record as any).absenceDeduction || 0);
+  const otherDeductions = Number((record as any).otherDeductions || 0);
   const perDiemAllowance = Number((record as any).perDiemAllowance || 0);
   const nonTaxablePerDiem = Number((record as any).nonTaxablePerDiem ?? perDiemAllowance);
-  const grossEarnings = basic + allowances + perDiemAllowance;
+  const grossEarnings = basic + allowances + overtimePay + bonusAmount + perDiemAllowance;
   const tax = Number(record.taxAmount);
-  const loanDeduction = Number(record.loanDeduction || 0); // Employee loan deduction
+  const loanDeduction = Number(record.loanDeduction || 0);
 
   // Evaluate Statutory Pension Exemption Rules (POEPA Proclamation No. 1268/2022)
+  const retAge = Number(emp.retirementAge ?? 60);
   const empAge = calculateEmployeeAge(emp.dateOfBirth);
-  const isOver60 = empAge !== null && empAge >= 60;
+  const isOver60 = empAge !== null && empAge >= retAge;
   const isMultiCompany = Boolean(emp.hasOtherCompanyPension);
+  const configuredEmpRate = Number((record as any).employeePensionRate ?? emp.employeePensionRate ?? 7);
+  const configuredOrgRate = Number((record as any).employerPensionRate ?? emp.employerPensionRate ?? 11);
 
   const rawPension =
     record.employeePension !== null && record.employeePension !== undefined
       ? Number(record.employeePension)
-      : Math.max(0, Math.round((Number(record.deductions) - loanDeduction) * 100) / 100);
+      : Math.max(0, Math.round(basic * (configuredEmpRate / 100) * 100) / 100);
+  const rawOrgPension =
+    record.employerPension !== null && record.employerPension !== undefined
+      ? Number(record.employerPension)
+      : Math.round(basic * (configuredOrgRate / 100) * 100) / 100;
 
   const isPensionExempt =
-    Boolean(record.isPensionExempt) ||
-    Boolean(emp.isPensionExempt) ||
     isOver60 ||
     isMultiCompany ||
-    rawPension === 0;
+    Boolean(record.isPensionExempt) ||
+    Boolean(emp.isPensionExempt) ||
+    (rawPension === 0 && rawOrgPension === 0 && configuredEmpRate === 0 && configuredOrgRate === 0);
 
   const pension7 = isPensionExempt ? 0 : rawPension;
-  const employerPension11 = isPensionExempt
-    ? 0
-    : record.employerPension !== null && record.employerPension !== undefined && Number(record.employerPension) > 0
-    ? Number(record.employerPension)
-    : Math.round(basic * 0.11 * 100) / 100;
+  const empPensionRateDisplay = isPensionExempt ? 0 : configuredEmpRate;
 
-  const totalDeductions = tax + pension7 + loanDeduction;
+  const totalDeductions =
+    Math.round((tax + pension7 + loanDeduction + absenceDeduction + otherDeductions) * 100) / 100;
   const netPay = Number(record.netPay);
 
   const monthName = getEthiopianPayrollMonthName(record.month);
@@ -212,12 +235,44 @@ export default async function PayslipDetailPage({
                       {basic.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
                     </td>
                   </tr>
-                  <tr>
-                    <td className="py-2 px-4 text-gray-700">Site / Transport Allowance</td>
-                    <td className="py-2 px-4 text-right font-mono font-medium text-gray-900">
-                      {allowances.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
-                    </td>
-                  </tr>
+                  {transportAllowance > 0 && (
+                    <tr>
+                      <td className="py-2 px-4 text-emerald-800">
+                        Transport Allowance (Non-Taxable)
+                      </td>
+                      <td className="py-2 px-4 text-right font-mono font-medium text-emerald-700">
+                        {transportAllowance.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                      </td>
+                    </tr>
+                  )}
+                  {otherAllowances > 0 && (
+                    <tr>
+                      <td className="py-2 px-4 text-gray-700">
+                        Professional / Site Allowance (Taxable)
+                      </td>
+                      <td className="py-2 px-4 text-right font-mono font-medium text-gray-900">
+                        {otherAllowances.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                      </td>
+                    </tr>
+                  )}
+                  {overtimePay > 0 && (
+                    <tr>
+                      <td className="py-2 px-4 text-gray-700">
+                        Overtime Pay ({overtimeHours} hrs)
+                      </td>
+                      <td className="py-2 px-4 text-right font-mono font-medium text-amber-700">
+                        {overtimePay.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                      </td>
+                    </tr>
+                  )}
+                  {bonusAmount > 0 && (
+                    <tr>
+                      <td className="py-2 px-4 text-gray-700">Bonus / Incentive</td>
+                      <td className="py-2 px-4 text-right font-mono font-medium text-indigo-700">
+                        {bonusAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                      </td>
+                    </tr>
+                  )}
                   {perDiemAllowance > 0 && (
                     <tr>
                       <td className="py-2 px-4 text-emerald-800">
@@ -257,7 +312,7 @@ export default async function PayslipDetailPage({
                   </tr>
                   <tr>
                     <td className="py-2 px-4 text-gray-700">
-                      Employee Pension (7% of Basic)
+                      Employee Pension ({empPensionRateDisplay}% of Basic)
                     </td>
                     <td className="py-2 px-4 text-right font-mono font-medium text-gray-900">
                       {isPensionExempt ? (
@@ -267,6 +322,16 @@ export default async function PayslipDetailPage({
                       )}
                     </td>
                   </tr>
+                  {absenceDeduction > 0 && (
+                    <tr>
+                      <td className="py-2 px-4 text-gray-700">
+                        Absenteeism Deduction ({absenceDays} days)
+                      </td>
+                      <td className="py-2 px-4 text-right font-mono font-medium text-rose-700">
+                        {absenceDeduction.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                      </td>
+                    </tr>
+                  )}
                   {loanDeduction > 0 && (
                     <tr>
                       <td className="py-2 px-4 text-gray-700">
@@ -274,6 +339,14 @@ export default async function PayslipDetailPage({
                       </td>
                       <td className="py-2 px-4 text-right font-mono font-medium text-amber-700">
                         {loanDeduction.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                      </td>
+                    </tr>
+                  )}
+                  {otherDeductions > 0 && (
+                    <tr>
+                      <td className="py-2 px-4 text-gray-700">Other Deductions</td>
+                      <td className="py-2 px-4 text-right font-mono font-medium text-gray-900">
+                        {otherDeductions.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
                       </td>
                     </tr>
                   )}
@@ -319,9 +392,9 @@ export default async function PayslipDetailPage({
               </h3>
             </div>
             <TaxDrilldownView
-              basicSalary={basic}
-              allowances={allowances + perDiemAllowance}
-              exemptAllowances={Math.min(allowances, 2200) + nonTaxablePerDiem}
+              basicSalary={Math.max(0, basic - absenceDeduction)}
+              allowances={allowances + overtimePay + bonusAmount + perDiemAllowance}
+              exemptAllowances={transportAllowance + nonTaxablePerDiem}
               showEmployerPension={true}
               isPensionExempt={isPensionExempt}
               pensionExemptReason={isOver60 ? "OVER_60" : isMultiCompany ? "OTHER_COMPANY_PENSION" : "SALARY_SHEET_EXEMPT"}
