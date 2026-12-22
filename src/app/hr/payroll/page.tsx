@@ -9,6 +9,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
+import { getPayrollPermissions } from "@/lib/permissions";
 import { gregorianToEthiopian } from "@/lib/ethiopianCalendar";
 import { getCompanySettings } from "@/lib/companySettings";
 import { calculateEmployeeAge, calculateRetirementInfo } from "@/lib/ethiopianPayrollTax";
@@ -29,6 +30,11 @@ export default async function PayrollPage(props: PayrollPageProps) {
   }
 
   const userId = (session.user as any)?.id;
+  const permissions = await getPayrollPermissions(userId);
+  if (!permissions.canView) {
+    redirect("/unauthorized?from=/hr/payroll&module=HR");
+  }
+
   const accessibleProjectIds = userId
     ? await getUserAccessibleProjectIds(userId, "VIEW_FINANCIALS")
     : null;
@@ -797,6 +803,18 @@ export default async function PayrollPage(props: PayrollPageProps) {
         preparationEmployees={preparationEmployees}
         retirementAlerts={retirementAlerts}
         companyInfo={companyInfo}
+        permissions={{
+          canView: permissions.canView,
+          canPrepare: permissions.canPrepare,
+          canEdit: permissions.canEdit,
+          canApprove: permissions.canApprove,
+          canDelete: permissions.canDelete,
+          canPostGL: permissions.canPostGL,
+          canExport: permissions.canExport,
+          roleName: permissions.roleName,
+          roleCode: permissions.roleCode,
+          username: permissions.username,
+        }}
       />
     </div>
   );

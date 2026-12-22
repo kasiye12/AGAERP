@@ -33,6 +33,7 @@ import { calculateStatutoryOvertime } from "@/lib/statutoryOvertime";
 import { getEthiopianPayrollMonthName } from "@/lib/ethiopianCalendar";
 import {
   PayrollCompanyInfo,
+  PayrollPermissions,
   PayrollPreparationEmployee,
   PayrollProjectOption,
   formatEtb,
@@ -47,6 +48,7 @@ interface MultiEmployeePreparationPanelProps {
   departments: string[];
   projects: PayrollProjectOption[];
   companyInfo?: PayrollCompanyInfo;
+  permissions?: PayrollPermissions;
 }
 
 interface RowDraft {
@@ -206,7 +208,11 @@ export function MultiEmployeePreparationPanel({
   departments,
   projects,
   companyInfo,
+  permissions,
 }: MultiEmployeePreparationPanelProps) {
+  const canEdit = permissions ? permissions.canEdit : true;
+  const canApprove = permissions ? permissions.canApprove : true;
+  const canExport = permissions ? permissions.canExport : true;
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
@@ -767,38 +773,51 @@ export function MultiEmployeePreparationPanel({
         <div>
           <div className="flex flex-wrap items-center gap-2 mb-1">
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-              Combined Multi-Employee Preparation Studio
+              Ethiopian Standard Payroll Preparation
             </span>
             <span className="text-xs text-gray-500">
               Period: {getEthiopianPayrollMonthName(month)} {year} ዓ.ም
             </span>
+            {permissions && (
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                  canEdit
+                    ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800"
+                    : "bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
+                }`}
+              >
+                {canEdit ? `Edit Mode (${permissions.roleName})` : `View Only (${permissions.roleName})`}
+              </span>
+            )}
           </div>
           <h2 className="text-lg font-black text-gray-900 dark:text-white">
             Multi-Employee Payroll Preparation, Review &amp; Bulk Processing
           </h2>
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            Filter by Employee, Department, Branch/Location, Position, and Status. Edit Basic Salary, 4-Tier Overtime, Absenteeism, Allowances, Bonuses, and Deductions with live Tax/Pension auto-calculation.
+            Schedule &apos;A&apos; PAYE • Non-Taxable Transport Allowance • Taxable Professional/Other Allowance • 4-Tier Overtime (Proc. 1156/2019 Art. 68) • POEPA Pension (Age ≥60 Auto-Exempt).
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleExportExcel}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer"
-          >
-            <FileSpreadsheet className="w-4 h-4" />
-            Export Excel (.xlsx)
-          </button>
-          <button
-            type="button"
-            onClick={handleExportPdf}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-xs cursor-pointer"
-          >
-            <FileText className="w-4 h-4" />
-            Export PDF (.pdf)
-          </button>
-        </div>
+        {canExport && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              Export Excel (.xlsx)
+            </button>
+            <button
+              type="button"
+              onClick={handleExportPdf}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-xs cursor-pointer"
+            >
+              <FileText className="w-4 h-4" />
+              Export PDF (.pdf)
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Multi-Criteria Employee Filter Panel (Req 2 & 4) */}
@@ -1003,84 +1022,97 @@ export function MultiEmployeePreparationPanel({
         </div>
       </div>
 
-      {/* Bulk Processing & Quick Fill Action Toolbar (Req 4 & 5) */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-blue-200/80 dark:border-blue-900/50 shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <button
-            type="button"
-            onClick={toggleSelectAllVisible}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-200 hover:bg-gray-200 cursor-pointer"
-          >
-            {allVisibleSelected ? (
-              <CheckSquare className="w-3.5 h-3.5 text-blue-600" />
-            ) : (
-              <Square className="w-3.5 h-3.5" />
-            )}
-            {allVisibleSelected ? "Unselect Visible" : `Select All Visible (${enrichedRows.length})`}
-          </button>
-
-          <button
-            type="button"
-            onClick={handlePullApprovedTimesheets}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-100 cursor-pointer"
-          >
-            <Clock className="w-3.5 h-3.5" />
-            Load Approved Timesheets (OT &amp; Absent)
-          </button>
-
-          <div className="flex items-center gap-1.5 bg-gray-50 dark:bg-slate-800/70 p-1 rounded-lg border border-gray-200 dark:border-slate-700">
-            <select
-              value={bulkField}
-              onChange={(e) => setBulkField(e.target.value as any)}
-              className="text-xs bg-transparent px-2 py-1 font-semibold text-gray-700 dark:text-gray-200 focus:outline-none"
-            >
-              <option value="bonusAmount">Bonus (ETB - Taxable)</option>
-              <option value="transportAllowance">Transport Allow. (Non-Taxable)</option>
-              <option value="otherAllowances">Prof. / Other Allow. (Taxable)</option>
-              <option value="dayOtHours">Day OT (1.25x hrs)</option>
-              <option value="absenceDays">Absent Days</option>
-              <option value="otherDeductions">Other Ded. (ETB)</option>
-            </select>
-            <input
-              type="number"
-              min="0"
-              step="0.5"
-              value={bulkValue}
-              onChange={(e) => setBulkValue(e.target.value)}
-              placeholder="Amount"
-              className="w-24 px-2 py-1 text-xs font-mono border border-gray-300 dark:border-slate-600 rounded bg-white dark:bg-slate-900"
-            />
+      {/* Bulk Processing & Quick Fill Action Toolbar (Permission-Gated) */}
+      {canEdit ? (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-blue-200/80 dark:border-blue-900/50 shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
             <button
               type="button"
-              onClick={handleApplyBulkField}
-              className="px-2.5 py-1 rounded bg-slate-800 text-white text-[11px] font-bold hover:bg-slate-700 cursor-pointer"
+              onClick={toggleSelectAllVisible}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-200 hover:bg-gray-200 cursor-pointer"
             >
-              Apply to {selectedIds.size > 0 ? `${selectedIds.size} Sel.` : "Visible"}
+              {allVisibleSelected ? (
+                <CheckSquare className="w-3.5 h-3.5 text-blue-600" />
+              ) : (
+                <Square className="w-3.5 h-3.5" />
+              )}
+              {allVisibleSelected ? "Unselect Visible" : `Select All Visible (${enrichedRows.length})`}
             </button>
+
+            <button
+              type="button"
+              onClick={handlePullApprovedTimesheets}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-100 cursor-pointer"
+            >
+              <Clock className="w-3.5 h-3.5" />
+              Load Approved Timesheets (OT &amp; Absent)
+            </button>
+
+            <div className="flex items-center gap-1.5 bg-gray-50 dark:bg-slate-800/70 p-1 rounded-lg border border-gray-200 dark:border-slate-700">
+              <select
+                value={bulkField}
+                onChange={(e) => setBulkField(e.target.value as any)}
+                className="text-xs bg-transparent px-2 py-1 font-semibold text-gray-700 dark:text-gray-200 focus:outline-none"
+              >
+                <option value="bonusAmount">Bonus (ETB - Taxable)</option>
+                <option value="transportAllowance">Transport Allow. (Non-Taxable)</option>
+                <option value="otherAllowances">Prof. / Other Allow. (Taxable)</option>
+                <option value="dayOtHours">Day OT (1.25x hrs)</option>
+                <option value="absenceDays">Absent Days</option>
+                <option value="otherDeductions">Other Ded. (ETB)</option>
+              </select>
+              <input
+                type="number"
+                min="0"
+                step="0.5"
+                value={bulkValue}
+                onChange={(e) => setBulkValue(e.target.value)}
+                placeholder="Amount"
+                className="w-24 px-2 py-1 text-xs font-mono border border-gray-300 dark:border-slate-600 rounded bg-white dark:bg-slate-900"
+              />
+              <button
+                type="button"
+                onClick={handleApplyBulkField}
+                className="px-2.5 py-1 rounded bg-slate-800 text-white text-[11px] font-bold hover:bg-slate-700 cursor-pointer"
+              >
+                Apply to {selectedIds.size > 0 ? `${selectedIds.size} Sel.` : "Visible"}
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={() => handleSaveBatch("DRAFT")}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs cursor-pointer disabled:opacity-50"
+            >
+              <Save className="w-4 h-4" />
+              Save &amp; Process Selected ({selectedIds.size > 0 ? selectedIds.size : enrichedRows.length})
+            </button>
+            {canApprove && (
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => handleSaveBatch("APPROVED")}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer disabled:opacity-50"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                Process &amp; Approve Selected
+              </button>
+            )}
           </div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={isPending}
-            onClick={() => handleSaveBatch("DRAFT")}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs cursor-pointer disabled:opacity-50"
-          >
-            <Save className="w-4 h-4" />
-            Save &amp; Process Selected ({selectedIds.size > 0 ? selectedIds.size : enrichedRows.length})
-          </button>
-          <button
-            type="button"
-            disabled={isPending}
-            onClick={() => handleSaveBatch("APPROVED")}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer disabled:opacity-50"
-          >
-            <CheckCircle2 className="w-4 h-4" />
-            Process &amp; Approve Selected
-          </button>
+      ) : (
+        <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-slate-500 shrink-0" />
+            <span>
+              <strong>View-Only Access ({permissions?.roleName || "Viewer"}):</strong> You can filter, inspect calculations, and export reports. Editing or approving payroll requires HR/Payroll Preparation or Approval permissions.
+            </span>
+          </div>
         </div>
-      </div>
+      )}
 
       {feedback && (
         <div
@@ -1103,14 +1135,16 @@ export function MultiEmployeePreparationPanel({
           <table className="w-full text-[11px] text-left">
             <thead className="bg-gray-50 dark:bg-slate-800/80 text-[10px] font-bold uppercase text-gray-500 border-b border-gray-200 dark:border-slate-800">
               <tr>
-                <th className="py-3 px-2.5 text-center w-8">
-                  <input
-                    type="checkbox"
-                    checked={allVisibleSelected}
-                    onChange={toggleSelectAllVisible}
-                    className="rounded border-gray-300 text-blue-600 cursor-pointer"
-                  />
-                </th>
+                {canEdit && (
+                  <th className="py-3 px-2.5 text-center w-8">
+                    <input
+                      type="checkbox"
+                      checked={allVisibleSelected}
+                      onChange={toggleSelectAllVisible}
+                      className="rounded border-gray-300 text-blue-600 cursor-pointer"
+                    />
+                  </th>
+                )}
                 <th className="py-3 px-3 min-w-[175px]">Employee / Branch / Role</th>
                 <th className="py-3 px-2 text-right min-w-[95px]">Basic Salary</th>
                 <th className="py-3 px-2 text-right min-w-[100px] text-emerald-700">
@@ -1128,7 +1162,7 @@ export function MultiEmployeePreparationPanel({
                 <th className="py-3 px-2 text-right">Tax / Pension</th>
                 <th className="py-3 px-2 text-right font-bold text-emerald-600">Net Salary</th>
                 <th className="py-3 px-2 text-center">Validation</th>
-                <th className="py-3 px-3 text-right">Action</th>
+                {canEdit && <th className="py-3 px-3 text-right">Action</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
@@ -1141,7 +1175,7 @@ export function MultiEmployeePreparationPanel({
               ) : (
                 enrichedRows.map((rowItem) => {
                   const { emp, draft, computed, prepStatus } = rowItem;
-                  const locked = prepStatus === "PAID";
+                  const locked = !canEdit || prepStatus === "PAID";
                   const checked = selectedIds.has(emp.employeeId);
                   return (
                     <tr
@@ -1152,14 +1186,16 @@ export function MultiEmployeePreparationPanel({
                           : "hover:bg-gray-50/60 dark:hover:bg-slate-800/30"
                       }`}
                     >
-                      <td className="py-2.5 px-2.5 text-center">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleSelectOne(emp.employeeId)}
-                          className="rounded border-gray-300 text-blue-600 cursor-pointer"
-                        />
-                      </td>
+                      {canEdit && (
+                        <td className="py-2.5 px-2.5 text-center">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleSelectOne(emp.employeeId)}
+                            className="rounded border-gray-300 text-blue-600 cursor-pointer"
+                          />
+                        </td>
+                      )}
                       <td className="py-2.5 px-3">
                         <div className="font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
                           <span>{emp.employeeName}</span>
@@ -1177,122 +1213,158 @@ export function MultiEmployeePreparationPanel({
                         </div>
                       </td>
                       <td className="py-2.5 px-2 text-right">
-                        <input
-                          type="number"
-                          min="0"
-                          step="100"
-                          disabled={locked}
-                          value={draft.basicSalary}
-                          onChange={(e) =>
-                            updateDraft(emp.employeeId, {
-                              basicSalary: Math.max(0, parseFloat(e.target.value) || 0),
-                            })
-                          }
-                          className="w-24 px-1.5 py-1 text-right font-mono border border-gray-200 dark:border-slate-700 rounded bg-white dark:bg-slate-800 disabled:opacity-50"
-                        />
+                        {locked ? (
+                          <span className="font-mono font-semibold text-gray-800 dark:text-gray-200">
+                            {formatEtb(draft.basicSalary)}
+                          </span>
+                        ) : (
+                          <input
+                            type="number"
+                            min="0"
+                            step="100"
+                            value={draft.basicSalary}
+                            onChange={(e) =>
+                              updateDraft(emp.employeeId, {
+                                basicSalary: Math.max(0, parseFloat(e.target.value) || 0),
+                              })
+                            }
+                            className="w-24 px-1.5 py-1 text-right font-mono border border-gray-200 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+                          />
+                        )}
                       </td>
                       <td className="py-2.5 px-2 text-right">
-                        <input
-                          type="number"
-                          min="0"
-                          step="50"
-                          disabled={locked}
-                          value={draft.transportAllowance}
-                          onChange={(e) =>
-                            updateDraft(emp.employeeId, {
-                              transportAllowance: Math.max(0, parseFloat(e.target.value) || 0),
-                            })
-                          }
-                          className="w-20 px-1.5 py-1 text-right font-mono border border-emerald-200 dark:border-emerald-800 rounded bg-emerald-50/40 dark:bg-emerald-950/20 disabled:opacity-50"
-                          title="Transport Allowance (Non-Taxable)"
-                        />
+                        {locked ? (
+                          <span className="font-mono text-emerald-700 dark:text-emerald-300">
+                            {formatEtb(draft.transportAllowance)}
+                          </span>
+                        ) : (
+                          <input
+                            type="number"
+                            min="0"
+                            step="50"
+                            value={draft.transportAllowance}
+                            onChange={(e) =>
+                              updateDraft(emp.employeeId, {
+                                transportAllowance: Math.max(0, parseFloat(e.target.value) || 0),
+                              })
+                            }
+                            className="w-20 px-1.5 py-1 text-right font-mono border border-emerald-200 dark:border-emerald-800 rounded bg-emerald-50/40 dark:bg-emerald-950/20"
+                            title="Transport Allowance (Non-Taxable)"
+                          />
+                        )}
                       </td>
                       <td className="py-2.5 px-2 text-right">
-                        <input
-                          type="number"
-                          min="0"
-                          step="50"
-                          disabled={locked}
-                          value={draft.otherAllowances}
-                          onChange={(e) =>
-                            updateDraft(emp.employeeId, {
-                              otherAllowances: Math.max(0, parseFloat(e.target.value) || 0),
-                            })
-                          }
-                          className="w-20 px-1.5 py-1 text-right font-mono border border-gray-200 dark:border-slate-700 rounded bg-white dark:bg-slate-800 disabled:opacity-50"
-                          title="Professional / Responsibility / Site / Other Allowance (Taxable)"
-                        />
+                        {locked ? (
+                          <span className="font-mono text-gray-700 dark:text-gray-300">
+                            {formatEtb(draft.otherAllowances)}
+                          </span>
+                        ) : (
+                          <input
+                            type="number"
+                            min="0"
+                            step="50"
+                            value={draft.otherAllowances}
+                            onChange={(e) =>
+                              updateDraft(emp.employeeId, {
+                                otherAllowances: Math.max(0, parseFloat(e.target.value) || 0),
+                              })
+                            }
+                            className="w-20 px-1.5 py-1 text-right font-mono border border-gray-200 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+                            title="Professional / Responsibility / Site / Other Allowance (Taxable)"
+                          />
+                        )}
                       </td>
                       <td className="py-2.5 px-2 text-right">
-                        <button
-                          type="button"
-                          disabled={locked}
-                          onClick={() => setOtModalEmpId(emp.employeeId)}
-                          className="w-full text-right px-2 py-1 rounded border border-amber-200 dark:border-amber-800/60 bg-amber-50/50 dark:bg-amber-950/30 hover:bg-amber-100/70 cursor-pointer disabled:opacity-50"
-                          title="Configure 4-Tier Overtime Hours (1.25x / 1.5x / 2.0x / 2.5x)"
-                        >
-                          <div className="font-mono font-bold text-amber-800 dark:text-amber-300">
-                            +{formatEtb(computed.overtimePay)}
+                        {locked ? (
+                          <div className="font-mono text-amber-700 dark:text-amber-300">
+                            <div>+{formatEtb(computed.overtimePay)}</div>
+                            <div className="text-[9px] text-gray-500">{computed.totalOtHours} hrs</div>
                           </div>
-                          <div className="text-[9px] font-mono text-gray-500">
-                            {computed.totalOtHours} hrs • Edit Tiers
-                          </div>
-                        </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setOtModalEmpId(emp.employeeId)}
+                            className="w-full text-right px-2 py-1 rounded border border-amber-200 dark:border-amber-800/60 bg-amber-50/50 dark:bg-amber-950/30 hover:bg-amber-100/70 cursor-pointer"
+                            title="Configure 4-Tier Overtime Hours (1.25x / 1.5x / 2.0x / 2.5x)"
+                          >
+                            <div className="font-mono font-bold text-amber-800 dark:text-amber-300">
+                              +{formatEtb(computed.overtimePay)}
+                            </div>
+                            <div className="text-[9px] font-mono text-gray-500">
+                              {computed.totalOtHours} hrs • Edit Tiers
+                            </div>
+                          </button>
+                        )}
                       </td>
                       <td className="py-2.5 px-2 text-right">
-                        <input
-                          type="number"
-                          min="0"
-                          step="50"
-                          disabled={locked}
-                          value={draft.bonusAmount}
-                          onChange={(e) =>
-                            updateDraft(emp.employeeId, {
-                              bonusAmount: Math.max(0, parseFloat(e.target.value) || 0),
-                            })
-                          }
-                          className="w-20 px-1.5 py-1 text-right font-mono border border-gray-200 dark:border-slate-700 rounded bg-white dark:bg-slate-800 disabled:opacity-50"
-                        />
+                        {locked ? (
+                          <span className="font-mono text-gray-700 dark:text-gray-300">
+                            {formatEtb(draft.bonusAmount)}
+                          </span>
+                        ) : (
+                          <input
+                            type="number"
+                            min="0"
+                            step="50"
+                            value={draft.bonusAmount}
+                            onChange={(e) =>
+                              updateDraft(emp.employeeId, {
+                                bonusAmount: Math.max(0, parseFloat(e.target.value) || 0),
+                              })
+                            }
+                            className="w-20 px-1.5 py-1 text-right font-mono border border-gray-200 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+                          />
+                        )}
                       </td>
                       <td className="py-2.5 px-2 text-right">
                         <div className="flex flex-col items-end gap-0.5">
-                          <div className="flex items-center gap-1">
-                            <input
-                              type="number"
-                              min="0"
-                              max="26"
-                              step="0.5"
-                              disabled={locked}
-                              value={draft.absenceDays}
-                              onChange={(e) =>
-                                updateDraft(emp.employeeId, {
-                                  absenceDays: Math.max(0, Math.min(30, parseFloat(e.target.value) || 0)),
-                                  absenceDeductionOverride: null,
-                                })
-                              }
-                              className="w-14 px-1 py-0.5 text-right font-mono border border-rose-200 dark:border-rose-800 rounded bg-white dark:bg-slate-800 disabled:opacity-50"
-                            />
-                            <span className="text-[9px] text-gray-500">d</span>
-                          </div>
+                          {locked ? (
+                            <span className="text-[10px] font-mono text-gray-500">
+                              {draft.absenceDays}d
+                            </span>
+                          ) : (
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="number"
+                                min="0"
+                                max="26"
+                                step="0.5"
+                                value={draft.absenceDays}
+                                onChange={(e) =>
+                                  updateDraft(emp.employeeId, {
+                                    absenceDays: Math.max(0, Math.min(30, parseFloat(e.target.value) || 0)),
+                                    absenceDeductionOverride: null,
+                                  })
+                                }
+                                className="w-14 px-1 py-0.5 text-right font-mono border border-rose-200 dark:border-rose-800 rounded bg-white dark:bg-slate-800"
+                              />
+                              <span className="text-[9px] text-gray-500">d</span>
+                            </div>
+                          )}
                           <div className="text-[10px] font-mono text-rose-600">
                             -{formatEtb(computed.absenceDeduction)}
                           </div>
                         </div>
                       </td>
                       <td className="py-2.5 px-2 text-right">
-                        <input
-                          type="number"
-                          min="0"
-                          step="50"
-                          disabled={locked}
-                          value={draft.otherDeductions}
-                          onChange={(e) =>
-                            updateDraft(emp.employeeId, {
-                              otherDeductions: Math.max(0, parseFloat(e.target.value) || 0),
-                            })
-                          }
-                          className="w-20 px-1.5 py-1 text-right font-mono border border-gray-200 dark:border-slate-700 rounded bg-white dark:bg-slate-800 disabled:opacity-50"
-                        />
+                        {locked ? (
+                          <span className="font-mono text-gray-700 dark:text-gray-300">
+                            {formatEtb(draft.otherDeductions)}
+                          </span>
+                        ) : (
+                          <input
+                            type="number"
+                            min="0"
+                            step="50"
+                            value={draft.otherDeductions}
+                            onChange={(e) =>
+                              updateDraft(emp.employeeId, {
+                                otherDeductions: Math.max(0, parseFloat(e.target.value) || 0),
+                              })
+                            }
+                            className="w-20 px-1.5 py-1 text-right font-mono border border-gray-200 dark:border-slate-700 rounded bg-white dark:bg-slate-800"
+                          />
+                        )}
                         {computed.loanDeduction > 0 && (
                           <div className="text-[9px] font-mono text-purple-600">
                             +Loan {formatEtb(computed.loanDeduction)}
@@ -1346,21 +1418,23 @@ export function MultiEmployeePreparationPanel({
                           )}
                         </div>
                       </td>
-                      <td className="py-2.5 px-3 text-right">
-                        {!locked ? (
-                          <button
-                            type="button"
-                            disabled={isPending}
-                            onClick={() => handleSaveSingleRow(rowItem)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 cursor-pointer disabled:opacity-50"
-                          >
-                            <Save className="w-3 h-3" />
-                            Save
-                          </button>
-                        ) : (
-                          <span className="text-[10px] text-gray-400">Locked</span>
-                        )}
-                      </td>
+                      {canEdit && (
+                        <td className="py-2.5 px-3 text-right">
+                          {prepStatus !== "PAID" ? (
+                            <button
+                              type="button"
+                              disabled={isPending}
+                              onClick={() => handleSaveSingleRow(rowItem)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 cursor-pointer disabled:opacity-50"
+                            >
+                              <Save className="w-3 h-3" />
+                              Save
+                            </button>
+                          ) : (
+                            <span className="text-[10px] text-gray-400">Locked</span>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   );
                 })

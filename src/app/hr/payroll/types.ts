@@ -1,3 +1,16 @@
+export interface PayrollPermissions {
+  canView: boolean;
+  canPrepare: boolean;
+  canEdit: boolean;
+  canApprove: boolean;
+  canDelete: boolean;
+  canPostGL: boolean;
+  canExport: boolean;
+  roleName: string;
+  roleCode: string;
+  username: string;
+}
+
 export interface SerializedPayrollRecord {
   id: string;
   employeeId: string;

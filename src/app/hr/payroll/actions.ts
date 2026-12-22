@@ -9,7 +9,7 @@ import {
   UpdatePayrollStatusSchema,
   BatchUpdatePayrollStatusSchema,
 } from "@/lib/validation";
-import { requireModulePermission } from "@/lib/permissions";
+import { requirePayrollPermission } from "@/lib/permissions";
 import { checkUserProjectAccess } from "@/lib/projectAccess";
 import { getEthiopianPayrollMonthName } from "@/lib/ethiopianCalendar";
 import {
@@ -80,7 +80,7 @@ export async function generateMonthlyPayroll(
   filters?: GeneratePayrollFilters
 ): Promise<{ success: boolean; message?: string }> {
   try {
-    const auth = await requireModulePermission(undefined, "HR", "CREATE", "FIN_PROCESS_PAYROLL");
+    const auth = await requirePayrollPermission("EDIT");
     if (!auth.allowed) {
       return { success: false, message: auth.message };
     }
@@ -407,7 +407,7 @@ export async function updatePayrollRecord(
   formData: FormData
 ): Promise<{ success: boolean; message?: string }> {
   try {
-    const auth = await requireModulePermission(undefined, "HR", "UPDATE", "FIN_PROCESS_PAYROLL");
+    const auth = await requirePayrollPermission("EDIT");
     if (!auth.allowed) {
       return { success: false, message: auth.message };
     }
@@ -603,7 +603,7 @@ export async function updatePayrollStatus(
   status: PayrollBatchStatus
 ): Promise<{ success: boolean; message?: string }> {
   try {
-    const auth = await requireModulePermission(undefined, "HR", "APPROVE", "FIN_APPROVE_PAYROLL");
+    const auth = await requirePayrollPermission("APPROVE");
     if (!auth.allowed) {
       return { success: false, message: auth.message };
     }
@@ -642,7 +642,7 @@ export async function batchUpdatePayrollStatus(
   postGeneralLedger: boolean = false
 ): Promise<{ success: boolean; message?: string }> {
   try {
-    const auth = await requireModulePermission(undefined, "HR", "APPROVE", "FIN_APPROVE_PAYROLL");
+    const auth = await requirePayrollPermission("APPROVE");
     if (!auth.allowed) {
       return { success: false, message: auth.message };
     }
@@ -879,7 +879,7 @@ export async function batchUpdatePayrollStatus(
 
 export async function deletePayrollRecord(id: string): Promise<{ success: boolean; message?: string }> {
   try {
-    const auth = await requireModulePermission(undefined, "HR", "DELETE", "FIN_PROCESS_PAYROLL");
+    const auth = await requirePayrollPermission("DELETE");
     if (!auth.allowed) {
       return { success: false, message: auth.message || "Unauthorized: Permission denied to delete payroll records." };
     }
@@ -952,7 +952,7 @@ export async function postPayrollToGeneralLedger(
   projectId?: string | null
 ): Promise<{ success: boolean; message?: string; reference?: string }> {
   try {
-    const auth = await requireModulePermission(undefined, "HR", "UPDATE", "FIN_PROCESS_PAYROLL");
+    const auth = await requirePayrollPermission("POST_GL");
     if (!auth.allowed) {
       return { success: false, message: auth.message || "Unauthorized: Permission denied to post payroll journal." };
     }
@@ -1212,7 +1212,7 @@ export async function syncApprovedTimesheetsToPayroll(
   year: number
 ): Promise<{ success: boolean; message: string; count: number; totalOt: number }> {
   try {
-    const auth = await requireModulePermission(undefined, "HR", "UPDATE", "FIN_PROCESS_PAYROLL");
+    const auth = await requirePayrollPermission("EDIT");
     if (!auth.allowed) {
       return { success: false, message: auth.message || "Unauthorized to process payroll.", count: 0, totalOt: 0 };
     }
@@ -1372,7 +1372,7 @@ export async function applyBulkAdditionalPayment(
   amount: number
 ): Promise<{ success: boolean; message: string; updatedCount: number }> {
   try {
-    const auth = await requireModulePermission(undefined, "HR", "UPDATE", "FIN_PROCESS_PAYROLL");
+    const auth = await requirePayrollPermission("EDIT");
     if (!auth.allowed) {
       return { success: false, message: auth.message || "Unauthorized to update payroll.", updatedCount: 0 };
     }
@@ -1498,7 +1498,7 @@ export async function createPerDiemClaim(formData: FormData): Promise<{
   claimId?: string;
 }> {
   try {
-    const auth = await requireModulePermission(undefined, "HR", "CREATE", "FIN_PROCESS_PAYROLL");
+    const auth = await requirePayrollPermission("EDIT");
     if (!auth.allowed) {
       return { success: false, message: auth.message || "Unauthorized to record per diem claims." };
     }
@@ -1665,7 +1665,7 @@ export async function approvePerDiemClaim(
   claimId: string
 ): Promise<{ success: boolean; message: string }> {
   try {
-    const auth = await requireModulePermission(undefined, "HR", "APPROVE", "FIN_APPROVE_PAYROLL");
+    const auth = await requirePayrollPermission("APPROVE");
     if (!auth.allowed) {
       return { success: false, message: auth.message || "Unauthorized to approve per diem." };
     }
@@ -1694,7 +1694,7 @@ export async function rejectPerDiemClaim(
   reason: string
 ): Promise<{ success: boolean; message: string }> {
   try {
-    const auth = await requireModulePermission(undefined, "HR", "APPROVE", "FIN_APPROVE_PAYROLL");
+    const auth = await requirePayrollPermission("APPROVE");
     if (!auth.allowed) {
       return { success: false, message: auth.message || "Unauthorized to reject per diem." };
     }
@@ -1718,7 +1718,7 @@ export async function deletePerDiemClaim(
   claimId: string
 ): Promise<{ success: boolean; message: string }> {
   try {
-    const auth = await requireModulePermission(undefined, "HR", "DELETE", "FIN_PROCESS_PAYROLL");
+    const auth = await requirePayrollPermission("DELETE");
     if (!auth.allowed) {
       return { success: false, message: auth.message || "Unauthorized." };
     }
@@ -1742,7 +1742,7 @@ export async function syncApprovedPerDiemsToPayroll(
   year: number
 ): Promise<{ success: boolean; message: string; count: number; totalNonTaxable: number }> {
   try {
-    const auth = await requireModulePermission(undefined, "HR", "UPDATE", "FIN_PROCESS_PAYROLL");
+    const auth = await requirePayrollPermission("EDIT");
     if (!auth.allowed) {
       return {
         success: false,
@@ -1930,7 +1930,7 @@ export async function batchSavePreparedPayrolls(input: {
   errors: string[];
 }> {
   try {
-    const auth = await requireModulePermission(undefined, "HR", "CREATE", "FIN_PROCESS_PAYROLL");
+    const auth = await requirePayrollPermission("EDIT");
     if (!auth.allowed) {
       return {
         success: false,
@@ -1953,12 +1953,7 @@ export async function batchSavePreparedPayrolls(input: {
     }
 
     if (input.targetStatus === "APPROVED") {
-      const approveAuth = await requireModulePermission(
-        undefined,
-        "HR",
-        "APPROVE",
-        "FIN_APPROVE_PAYROLL"
-      );
+    const approveAuth = await requirePayrollPermission("APPROVE");
       if (!approveAuth.allowed) {
         return {
           success: false,

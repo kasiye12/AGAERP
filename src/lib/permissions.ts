@@ -532,4 +532,200 @@ export async function getCurrentUserPermissions(
   return getUserModulePermissions((session?.user as any)?.id, module);
 }
 
+export interface PayrollRolePermissions {
+  canView: boolean;
+  canPrepare: boolean;
+  canEdit: boolean;
+  canApprove: boolean;
+  canDelete: boolean;
+  canPostGL: boolean;
+  canExport: boolean;
+  roleName: string;
+  roleCode: string;
+  username: string;
+  userId?: string;
+}
+
+/**
+ * Role-Based Payroll Authorization Resolver.
+ * Maps HR & Finance role permissions (`HRM_CALCULATE_PAYROLL`, `HRM_APPROVE_PAYROLL`,
+ * `HRM_VIEW_PERSONNEL`, `HRM_MANAGE_PERSONNEL`, `FIN_PROCESS_PAYROLL`, `FIN_APPROVE_PAYROLL`,
+ * `FIN_POST_JOURNAL`, `FIN_VIEW_STATEMENTS`, `FIN_VIEW_LEDGER`, `FIN_TAX_REMITTANCE`)
+ * to clean View, Prepare/Edit, Approve, Delete, GL-Post, and Export capabilities.
+ */
+export async function getPayrollPermissions(
+  userId?: string | null
+): Promise<PayrollRolePermissions> {
+  const fallback: PayrollRolePermissions = {
+    canView: false,
+    canPrepare: false,
+    canEdit: false,
+    canApprove: false,
+    canDelete: false,
+    canPostGL: false,
+    canExport: false,
+    roleName: "Guest",
+    roleCode: "",
+    username: "anonymous",
+  };
+
+  if (!userId) return fallback;
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        role: {
+          include: { permissions: true },
+        },
+      },
+    });
+
+    if (!user || !user.isActive) return fallback;
+
+    const permNames = new Set(user.role.permissions.map((p) => p.name));
+    const roleName = user.role.name;
+    const roleCode = user.role.code || "";
+    const roleLower = roleName.toLowerCase();
+
+    const isAdmin =
+      roleCode === "ROLE_SYS_ADMIN" ||
+      roleLower.includes("administrator") ||
+      permNames.has("SYS_SECURITY_GOVERNANCE");
+
+    if (isAdmin) {
+      return {
+        canView: true,
+        canPrepare: true,
+        canEdit: true,
+        canApprove: true,
+        canDelete: true,
+        canPostGL: true,
+        canExport: true,
+        roleName,
+        roleCode: roleCode || "ROLE_SYS_ADMIN",
+        username: user.username,
+        userId: user.id,
+      };
+    }
+
+    const canEdit =
+      permNames.has("HRM_CALCULATE_PAYROLL") ||
+      permNames.has("FIN_PROCESS_PAYROLL") ||
+      permNames.has("HRM_MANAGE_PERSONNEL") ||
+      user.role.permissions.some(
+        (p) =>
+          p.module.toUpperCase() === "HR" &&
+          ["WRITE", "CREATE", "UPDATE", "ADMIN"].includes(p.action.toUpperCase())
+      );
+
+    const canApprove =
+      permNames.has("HRM_APPROVE_PAYROLL") ||
+      permNames.has("FIN_APPROVE_PAYROLL") ||
+      permNames.has("FIN_AUTHORIZE_PAYMENT") ||
+      user.role.permissions.some(
+        (p) =>
+          p.module.toUpperCase() === "HR" &&
+          ["APPROVE", "ADMIN"].includes(p.action.toUpperCase()) &&
+          p.name.includes("PAYROLL")
+      );
+
+    const canPostGL =
+      permNames.has("FIN_POST_JOURNAL") ||
+      permNames.has("FIN_APPROVE_JOURNAL") ||
+      permNames.has("HRM_APPROVE_PAYROLL") ||
+      permNames.has("FIN_APPROVE_PAYROLL");
+
+    const canDelete =
+      canEdit &&
+      (permNames.has("HRM_CALCULATE_PAYROLL") ||
+        permNames.has("HRM_MANAGE_PERSONNEL") ||
+        permNames.has("FIN_PROCESS_PAYROLL") ||
+        roleLower.includes("director") ||
+        roleLower.includes("manager"));
+
+    const canView =
+      canEdit ||
+      canApprove ||
+      canPostGL ||
+      permNames.has("HRM_VIEW_PERSONNEL") ||
+      permNames.has("HRM_VIEW_PAYROLL") ||
+      permNames.has("FIN_VIEW_STATEMENTS") ||
+      permNames.has("FIN_VIEW_LEDGER") ||
+      permNames.has("FIN_TAX_REMITTANCE") ||
+      user.role.permissions.some((p) => p.module.toUpperCase() === "HR");
+
+    const canExport =
+      canView &&
+      (canEdit ||
+        canApprove ||
+        permNames.has("FIN_TAX_REMITTANCE") ||
+        permNames.has("FIN_VIEW_STATEMENTS") ||
+        permNames.has("FIN_VIEW_LEDGER") ||
+        user.role.permissions.some((p) => p.action.toUpperCase() === "EXPORT"));
+
+    return {
+      canView,
+      canPrepare: canEdit,
+      canEdit,
+      canApprove,
+      canDelete,
+      canPostGL,
+      canExport,
+      roleName,
+      roleCode,
+      username: user.username,
+      userId: user.id,
+    };
+  } catch (error) {
+    console.error("Failed to resolve payroll permissions:", error);
+    return fallback;
+  }
+}
+
+export async function requirePayrollPermission(
+  action: "VIEW" | "EDIT" | "APPROVE" | "DELETE" | "POST_GL"
+): Promise<{
+  allowed: boolean;
+  message?: string;
+  roleName?: string;
+  username?: string;
+  userId?: string;
+}> {
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id as string | undefined;
+  if (!userId) {
+    return { allowed: false, message: "Authentication required." };
+  }
+
+  const perms = await getPayrollPermissions(userId);
+  const ok =
+    action === "VIEW"
+      ? perms.canView
+      : action === "EDIT"
+      ? perms.canEdit
+      : action === "APPROVE"
+      ? perms.canApprove
+      : action === "DELETE"
+      ? perms.canDelete
+      : perms.canPostGL;
+
+  if (!ok) {
+    return {
+      allowed: false,
+      message: `Permission denied: Your role "${perms.roleName}" has view/restricted access and does not have Payroll ${action} authorization.`,
+      roleName: perms.roleName,
+      username: perms.username,
+      userId: perms.userId,
+    };
+  }
+
+  return {
+    allowed: true,
+    roleName: perms.roleName,
+    username: perms.username,
+    userId: perms.userId,
+  };
+}
+
 
