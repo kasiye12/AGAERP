@@ -49,6 +49,7 @@ import {
   PoepaPEN01Modal,
 } from "./PayrollReportingModals";
 import { EthiopianPayrollReportPanel } from "./components/EthiopianPayrollReportPanel";
+import { MultiEmployeePreparationPanel } from "./components/MultiEmployeePreparationPanel";
 import {
   updatePayrollStatus,
   postPayrollToGeneralLedger,
@@ -72,6 +73,7 @@ import {
   PayrollProjectOption,
   PayrollActiveEmployeeOption,
   PayrollRetirementAlert,
+  PayrollPreparationEmployee,
   formatEtb,
   getPayrollLineBreakdown,
 } from "./types";
@@ -95,11 +97,12 @@ interface PayrollClientViewProps {
   prevYear?: number;
   perDiemClaims?: SerializedPerDiemClaim[];
   activeEmployees?: PayrollActiveEmployeeOption[];
+  preparationEmployees?: PayrollPreparationEmployee[];
   retirementAlerts?: PayrollRetirementAlert[];
   companyInfo?: PayrollCompanyInfo;
 }
 
-type PayrollTab = "register" | "reports" | "compliance" | "perdiem" | "accounting";
+type PayrollTab = "prepare" | "register" | "reports" | "compliance" | "perdiem" | "accounting";
 
 function downloadCsv(filename: string, csvContent: string) {
   const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
@@ -129,6 +132,7 @@ export default function PayrollClientView({
   prevYear,
   perDiemClaims = [],
   activeEmployees = [],
+  preparationEmployees = [],
   retirementAlerts = [],
   companyInfo,
 }: PayrollClientViewProps) {
@@ -600,6 +604,15 @@ export default function PayrollClientView({
             />
           )}
 
+          <button
+            type="button"
+            onClick={() => setActiveTab("prepare")}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer"
+          >
+            <Users className="w-4 h-4" />
+            Multi-Employee Prep Grid
+          </button>
+
           <Link
             href={of014Href}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-xs"
@@ -796,6 +809,7 @@ export default function PayrollClientView({
       <div className="print:hidden border-b border-gray-200 dark:border-slate-800 flex items-center gap-5 overflow-x-auto">
         {[
           { id: "register", label: "Payroll Register & Calculations", count: filteredPayrolls.length },
+          { id: "prepare", label: "Multi-Employee Payroll Preparation", count: preparationEmployees.length },
           { id: "reports", label: "Payroll Reports (Location / Dept / Project)" },
           { id: "compliance", label: "Bank Advice & MoREV / POEPA" },
           { id: "perdiem", label: "Per Diem Controlling (>25 km)", count: perDiemClaims.length },
@@ -820,6 +834,19 @@ export default function PayrollClientView({
           </button>
         ))}
       </div>
+
+      {/* TAB 0: MULTI-EMPLOYEE PAYROLL PREPARATION & BULK PROCESSING */}
+      {activeTab === "prepare" && (
+        <MultiEmployeePreparationPanel
+          month={month}
+          year={year}
+          employees={preparationEmployees}
+          locations={locations}
+          departments={departments}
+          projects={projects}
+          companyInfo={companyInfo}
+        />
+      )}
 
       {/* TAB 1: PAYROLL REGISTER & CALCULATIONS */}
       {activeTab === "register" && (
@@ -1015,6 +1042,16 @@ export default function PayrollClientView({
                           </td>
                           <td className="py-3 px-3 text-right font-mono">
                             <div>{formatEtb(b.allowances)}</div>
+                            {b.overtimePay > 0 && (
+                              <div className="text-[10px] text-amber-600">
+                                +{formatEtb(b.overtimePay)} OT
+                              </div>
+                            )}
+                            {b.bonusAmount > 0 && (
+                              <div className="text-[10px] text-indigo-600">
+                                +{formatEtb(b.bonusAmount)} Bonus
+                              </div>
+                            )}
                             {b.nonTaxablePerDiem > 0 && (
                               <div className="text-[10px] text-emerald-600">
                                 +{formatEtb(b.nonTaxablePerDiem)} PD
@@ -1063,7 +1100,17 @@ export default function PayrollClientView({
                             )}
                           </td>
                           <td className="py-3 px-3 text-right font-mono">
-                            {formatEtb(b.loanDeduction)}
+                            <div>{formatEtb(b.loanDeduction + b.absenceDeduction + b.otherDeductions)}</div>
+                            {b.absenceDeduction > 0 && (
+                              <div className="text-[9px] text-rose-600">
+                                Abs: {formatEtb(b.absenceDeduction)}
+                              </div>
+                            )}
+                            {b.otherDeductions > 0 && (
+                              <div className="text-[9px] text-gray-500">
+                                Oth: {formatEtb(b.otherDeductions)}
+                              </div>
+                            )}
                           </td>
                           <td className="py-3 px-3 text-right font-mono font-black text-emerald-600">
                             {formatEtb(b.netPay)}

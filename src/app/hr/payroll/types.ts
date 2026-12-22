@@ -10,6 +10,16 @@ export interface SerializedPayrollRecord {
   pensionId: string | null;
   basicSalary: number;
   allowances: number;
+  overtimeHours?: number;
+  overtimePay?: number;
+  dayOtHours?: number;
+  nightOtHours?: number;
+  restDayOtHours?: number;
+  holidayOtHours?: number;
+  absenceDays?: number;
+  absenceDeduction?: number;
+  bonusAmount?: number;
+  otherDeductions?: number;
   perDiemAllowance?: number;
   nonTaxablePerDiem?: number;
   taxablePerDiemExcess?: number;
@@ -135,6 +145,76 @@ export interface PayrollActiveEmployeeOption {
   projectId?: string | null;
 }
 
+export interface PayrollPreparationEmployee {
+  employeeId: string;
+  employeeCode: string;
+  employeeName: string;
+  department: string;
+  position: string;
+  location: string;
+  projectId: string | null;
+  projectName: string | null;
+  employmentType: string;
+  employmentStatus: string; // ACTIVE | ON_LEAVE | TERMINATED
+  tinNumber: string | null;
+  pensionId: string | null;
+  bankAccount: string | null;
+  grade: string | null;
+  dateOfBirth: string | null;
+  retirementAge: number;
+  currentAge: number | null;
+  isRetirementReached: boolean;
+  isPensionExempt: boolean;
+  pensionExemptReason: string | null;
+  hasOtherCompanyPension: boolean;
+  employeePensionRate: number;
+  employerPensionRate: number;
+  masterBasicSalary: number;
+  defaultGradeAllowance: number;
+  scheduledLoanDeduction: number;
+  approvedTimesheet: {
+    timesheetId: string;
+    timesheetNo: string;
+    daysAbsent: number;
+    dayOtHours: number;
+    nightOtHours: number;
+    restDayOtHours: number;
+    holidayOtHours: number;
+    totalOtHours: number;
+    grossOtPay: number;
+    syncedToPayroll: boolean;
+  } | null;
+  approvedPerDiem: {
+    totalAmount: number;
+    nonTaxableAmount: number;
+    taxableExcessAmount: number;
+    totalDays: number;
+  };
+  existingRecord: SerializedPayrollRecord | null;
+}
+
+export interface BatchPreparePayrollRowInput {
+  employeeId: string;
+  basicSalary: number;
+  allowances: number;
+  overtimeHours: number;
+  overtimePay: number;
+  dayOtHours: number;
+  nightOtHours: number;
+  restDayOtHours: number;
+  holidayOtHours: number;
+  absenceDays: number;
+  absenceDeduction: number;
+  bonusAmount: number;
+  otherDeductions: number;
+  perDiemAllowance?: number;
+  loanDeduction?: number;
+  isPensionExempt?: boolean;
+  pensionExemptReason?: string | null;
+  employeePensionRate?: number;
+  employerPensionRate?: number;
+}
+
 export function formatEtb(amount: number): string {
   return (Number(amount) || 0).toLocaleString(undefined, {
     minimumFractionDigits: 2,
@@ -151,23 +231,41 @@ export function formatEtb(amount: number): string {
 export function getPayrollLineBreakdown(p: SerializedPayrollRecord) {
   const basic = Number(p.basicSalary) || 0;
   const allowances = Number(p.allowances) || 0;
+  const overtimePay = Number(p.overtimePay) || 0;
+  const overtimeHours = Number(p.overtimeHours) || 0;
+  const absenceDays = Number(p.absenceDays) || 0;
+  const absenceDeduction = Number(p.absenceDeduction) || 0;
+  const bonusAmount = Number(p.bonusAmount) || 0;
+  const otherDeductions = Number(p.otherDeductions) || 0;
   const perDiem = Number(p.perDiemAllowance) || 0;
   const nonTaxablePerDiem = Number(p.nonTaxablePerDiem ?? perDiem);
   const taxablePerDiemExcess = Number(p.taxablePerDiemExcess) || 0;
   const exemptTransport = Math.min(allowances, 2200);
-  const taxableAllowances = Math.max(0, allowances - exemptTransport);
-  const taxableIncome = Math.round((basic + taxableAllowances + taxablePerDiemExcess) * 100) / 100;
-  const grossEarnings = Number(p.grossEarnings) || basic + allowances + perDiem;
+  const taxableRegularAllowances = Math.max(0, allowances - exemptTransport);
+  const effectiveBasic = Math.max(0, basic - absenceDeduction);
+  const taxableIncome =
+    Math.round(
+      (effectiveBasic + taxableRegularAllowances + overtimePay + bonusAmount + taxablePerDiemExcess) * 100
+    ) / 100;
+  const computedGross = Math.round((basic + allowances + overtimePay + bonusAmount + perDiem) * 100) / 100;
+  const grossEarnings = Number(p.grossEarnings) || computedGross;
   const incomeTax = Number(p.taxAmount) || 0;
   const empPension = Number(p.employeePension) || 0;
   const empyrPension = Number(p.employerPension) || 0;
   const loanDeduction = Number(p.loanDeduction) || 0;
-  const totalDeductions = Math.round((incomeTax + empPension + loanDeduction) * 100) / 100;
-  const netPay = Number(p.netPay) || Math.max(0, grossEarnings - totalDeductions);
+  const totalDeductions =
+    Math.round((incomeTax + empPension + loanDeduction + absenceDeduction + otherDeductions) * 100) / 100;
+  const netPay = Number(p.netPay) ?? Math.max(0, grossEarnings - totalDeductions);
 
   return {
     basic,
     allowances,
+    overtimeHours,
+    overtimePay,
+    absenceDays,
+    absenceDeduction,
+    bonusAmount,
+    otherDeductions,
     perDiem,
     nonTaxablePerDiem,
     taxablePerDiemExcess,

@@ -16,6 +16,7 @@ import {
   calculateUnifiedEthiopianPayroll,
   evaluateEthiopianPerDiem,
 } from "@/lib/ethiopianPayrollTax";
+import type { BatchPreparePayrollRowInput } from "./types";
 import { startWorkflowForEntity } from "@/lib/workflowEngine";
 
 function safeRevalidate(path: string) {
@@ -1874,6 +1875,300 @@ export async function syncApprovedPerDiemsToPayroll(
       message: error?.message || "Failed to synchronize Per Diem claims.",
       count: 0,
       totalNonTaxable: 0,
+    };
+  }
+}
+
+/**
+ * Multi-Employee Batch & Single-Row Payroll Preparation Save / Process Action.
+ * Computes Overtime (OT), Absenteeism Deductions, Allowances, Bonuses, Loans, Other Deductions,
+ * Schedule 'A' Income Tax, and POEPA Pension (respecting age >= 60 auto-exemption & custom rates).
+ */
+export async function batchSavePreparedPayrolls(input: {
+  month: number;
+  year: number;
+  rows: BatchPreparePayrollRowInput[];
+  targetStatus?: "DRAFT" | "APPROVED";
+}): Promise<{
+  success: boolean;
+  message: string;
+  processedCount: number;
+  skippedLockedCount: number;
+  errors: string[];
+}> {
+  try {
+    const auth = await requireModulePermission(undefined, "HR", "CREATE", "FIN_PROCESS_PAYROLL");
+    if (!auth.allowed) {
+      return {
+        success: false,
+        message: auth.message || "Permission denied.",
+        processedCount: 0,
+        skippedLockedCount: 0,
+        errors: [],
+      };
+    }
+
+    const { month, year, rows } = input;
+    if (!month || !year || !rows?.length) {
+      return {
+        success: false,
+        message: "Select at least one employee row to prepare payroll.",
+        processedCount: 0,
+        skippedLockedCount: 0,
+        errors: [],
+      };
+    }
+
+    if (input.targetStatus === "APPROVED") {
+      const approveAuth = await requireModulePermission(
+        undefined,
+        "HR",
+        "APPROVE",
+        "FIN_APPROVE_PAYROLL"
+      );
+      if (!approveAuth.allowed) {
+        return {
+          success: false,
+          message: approveAuth.message || "Approval permission denied.",
+          processedCount: 0,
+          skippedLockedCount: 0,
+          errors: [],
+        };
+      }
+    }
+
+    const empIds = rows.map((r) => r.employeeId);
+    const [employees, existingRecords, loanInstallments] = await Promise.all([
+      prisma.employee.findMany({
+        where: { id: { in: empIds } },
+      }),
+      prisma.payrollRecord.findMany({
+        where: { month, year, employeeId: { in: empIds } },
+      }),
+      prisma.employeeLoanInstallment.findMany({
+        where: {
+          month,
+          year,
+          status: "PENDING",
+          isPostponed: false,
+          loan: { employeeId: { in: empIds }, status: "ACTIVE" },
+        },
+        include: { loan: { select: { employeeId: true } } },
+      }),
+    ]);
+
+    const empById = new Map(employees.map((e) => [e.id, e]));
+    const recByEmpId = new Map(existingRecords.map((r) => [r.employeeId, r]));
+    const loansByEmpId = new Map<string, typeof loanInstallments>();
+    for (const inst of loanInstallments) {
+      const list = loansByEmpId.get(inst.loan.employeeId) || [];
+      list.push(inst);
+      loansByEmpId.set(inst.loan.employeeId, list);
+    }
+
+    let processedCount = 0;
+    let skippedLockedCount = 0;
+    const errors: string[] = [];
+
+    for (const row of rows) {
+      const emp = empById.get(row.employeeId);
+      if (!emp) {
+        errors.push(`Employee record ${row.employeeId} not found.`);
+        continue;
+      }
+
+      if (emp.projectId && auth.userId) {
+        const hasAccess = await checkUserProjectAccess(
+          auth.userId,
+          emp.projectId,
+          "VIEW_FINANCIALS"
+        );
+        if (!hasAccess) {
+          errors.push(`Unauthorized project scope for ${emp.firstName} ${emp.lastName}.`);
+          continue;
+        }
+      }
+
+      const existing = recByEmpId.get(emp.id);
+      if (existing && existing.status === "PAID") {
+        skippedLockedCount++;
+        continue;
+      }
+
+      const basicSalary = Math.max(0, Number(row.basicSalary) || 0);
+      const allowances = Math.max(0, Number(row.allowances) || 0);
+      const overtimeHours = Math.max(0, Number(row.overtimeHours) || 0);
+      const overtimePay = Math.max(0, Number(row.overtimePay) || 0);
+      const dayOtHours = Math.max(0, Number(row.dayOtHours) || 0);
+      const nightOtHours = Math.max(0, Number(row.nightOtHours) || 0);
+      const restDayOtHours = Math.max(0, Number(row.restDayOtHours) || 0);
+      const holidayOtHours = Math.max(0, Number(row.holidayOtHours) || 0);
+      const absenceDays = Math.max(0, Number(row.absenceDays) || 0);
+      const absenceDeduction = Math.max(0, Number(row.absenceDeduction) || 0);
+      const bonusAmount = Math.max(0, Number(row.bonusAmount) || 0);
+      const otherDeductions = Math.max(0, Number(row.otherDeductions) || 0);
+      const perDiemAllowance = Math.max(
+        0,
+        Number(row.perDiemAllowance ?? existing?.perDiemAllowance ?? 0)
+      );
+      const empInsts = loansByEmpId.get(emp.id) || [];
+      const scheduledLoans = empInsts.reduce(
+        (s, inst) => s + Number(inst.scheduledAmount || 0),
+        0
+      );
+      const loanDeduction = Math.max(
+        0,
+        Number(row.loanDeduction ?? existing?.loanDeduction ?? scheduledLoans)
+      );
+
+      const empRatePercent =
+        row.employeePensionRate !== undefined
+          ? Number(row.employeePensionRate)
+          : Number(existing?.employeePensionRate ?? emp.employeePensionRate ?? 7);
+      const orgRatePercent =
+        row.employerPensionRate !== undefined
+          ? Number(row.employerPensionRate)
+          : Number(existing?.employerPensionRate ?? emp.employerPensionRate ?? 11);
+
+      const calc = calculateUnifiedEthiopianPayroll({
+        basicSalary,
+        allowances,
+        overtimePay,
+        bonusAmount,
+        absenceDeduction,
+        otherDeductions,
+        perDiemAllowance,
+        perDiemDays: existing?.perDiemDays || 1,
+        perDiemControlMode: existing?.perDiemControlMode || "ETHIOPIAN_FULL_EXEMPT",
+        loanDeduction,
+        dateOfBirth: emp.dateOfBirth,
+        retirementAge: emp.retirementAge || 60,
+        isPensionExempt: Boolean(row.isPensionExempt ?? emp.isPensionExempt),
+        pensionExemptReason: row.pensionExemptReason ?? emp.pensionExemptReason,
+        hasOtherCompanyPension: emp.hasOtherCompanyPension,
+        employeePensionRatePercent: empRatePercent,
+        employerPensionRatePercent: orgRatePercent,
+      });
+
+      const nextStatus = input.targetStatus || existing?.status || "DRAFT";
+
+      const saved = await prisma.payrollRecord.upsert({
+        where: {
+          employeeId_month_year: {
+            employeeId: emp.id,
+            month,
+            year,
+          },
+        },
+        update: {
+          basicSalary,
+          allowances,
+          overtimeHours,
+          overtimePay,
+          dayOtHours,
+          nightOtHours,
+          restDayOtHours,
+          holidayOtHours,
+          absenceDays,
+          absenceDeduction,
+          bonusAmount,
+          otherDeductions,
+          perDiemAllowance: calc.perDiemAllowance,
+          nonTaxablePerDiem: calc.nonTaxablePerDiem,
+          taxablePerDiemExcess: calc.taxablePerDiemExcess,
+          isPensionExempt: calc.isPensionExempt,
+          pensionExemptReason: calc.pensionExemptReason,
+          employeePensionRate: calc.employeePensionRatePercent,
+          employerPensionRate: calc.employerPensionRatePercent,
+          employeePension: calc.employeePension7,
+          employerPension: calc.employerPension11,
+          deductions: calc.totalStatutoryDeductions,
+          taxAmount: calc.incomeTax,
+          loanDeduction,
+          netPay: calc.netPay,
+          status: nextStatus,
+        },
+        create: {
+          employeeId: emp.id,
+          month,
+          year,
+          basicSalary,
+          allowances,
+          overtimeHours,
+          overtimePay,
+          dayOtHours,
+          nightOtHours,
+          restDayOtHours,
+          holidayOtHours,
+          absenceDays,
+          absenceDeduction,
+          bonusAmount,
+          otherDeductions,
+          perDiemAllowance: calc.perDiemAllowance,
+          nonTaxablePerDiem: calc.nonTaxablePerDiem,
+          taxablePerDiemExcess: calc.taxablePerDiemExcess,
+          perDiemDays: 0,
+          perDiemControlMode: "ETHIOPIAN_FULL_EXEMPT",
+          isPensionExempt: calc.isPensionExempt,
+          pensionExemptReason: calc.pensionExemptReason,
+          employeePensionRate: calc.employeePensionRatePercent,
+          employerPensionRate: calc.employerPensionRatePercent,
+          employeePension: calc.employeePension7,
+          employerPension: calc.employerPension11,
+          deductions: calc.totalStatutoryDeductions,
+          taxAmount: calc.incomeTax,
+          loanDeduction,
+          netPay: calc.netPay,
+          status: nextStatus,
+        },
+      });
+
+      if (empInsts.length > 0) {
+        await prisma.employeeLoanInstallment.updateMany({
+          where: { id: { in: empInsts.map((i) => i.id) } },
+          data: { payrollRecordId: saved.id },
+        });
+      }
+
+      processedCount++;
+    }
+
+    await prisma.auditLog.create({
+      data: {
+        action: "BATCH_PREPARE_PAYROLL",
+        entity: "PayrollRecord",
+        entityId: `${month}-${year}`,
+        changes: {
+          month,
+          year,
+          processedCount,
+          skippedLockedCount,
+          targetStatus: input.targetStatus || "DRAFT",
+        },
+      },
+    });
+
+    safeRevalidate("/hr/payroll");
+    safeRevalidate("/finance/declarations");
+    safeRevalidate("/hr/payroll/reports/of-014");
+
+    return {
+      success: processedCount > 0 || errors.length === 0,
+      message: `Prepared & saved payroll for ${processedCount} employee(s)${
+        skippedLockedCount > 0 ? ` (${skippedLockedCount} PAID record(s) locked)` : ""
+      }${input.targetStatus === "APPROVED" ? " as APPROVED" : ""}.`,
+      processedCount,
+      skippedLockedCount,
+      errors,
+    };
+  } catch (error: any) {
+    console.error("batchSavePreparedPayrolls error:", error);
+    return {
+      success: false,
+      message: error?.message || "Failed to save prepared payroll records.",
+      processedCount: 0,
+      skippedLockedCount: 0,
+      errors: [],
     };
   }
 }

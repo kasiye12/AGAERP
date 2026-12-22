@@ -472,6 +472,10 @@ export function evaluatePensionApplicability(
 export interface UnifiedPayrollCalcInput {
   basicSalary: number;
   allowances?: number;
+  overtimePay?: number;
+  bonusAmount?: number;
+  absenceDeduction?: number;
+  otherDeductions?: number;
   perDiemAllowance?: number;
   perDiemDays?: number;
   distanceKm?: number;
@@ -496,6 +500,10 @@ export interface UnifiedPayrollCalcInput {
 export interface UnifiedPayrollCalcResult {
   basicSalary: number;
   allowances: number;
+  overtimePay: number;
+  bonusAmount: number;
+  absenceDeduction: number;
+  otherDeductions: number;
   perDiemAllowance: number;
   nonTaxablePerDiem: number;
   taxablePerDiemExcess: number;
@@ -513,8 +521,8 @@ export interface UnifiedPayrollCalcResult {
   pensionExemptReason: PensionExemptionReason;
   employeeAge: number | null;
   loanDeduction: number;
-  totalStatutoryDeductions: number; // employeePension7 + loanDeduction (stored in PayrollRecord.deductions)
-  totalAllDeductions: number; // incomeTax + employeePension7 + loanDeduction
+  totalStatutoryDeductions: number; // employeePension7 + loanDeduction + absenceDeduction + otherDeductions (stored in PayrollRecord.deductions)
+  totalAllDeductions: number; // incomeTax + totalStatutoryDeductions
   netPay: number;
   perDiemEvaluation: PerDiemEvaluationResult;
   pensionEvaluation: PensionApplicabilityResult;
@@ -529,6 +537,10 @@ export function calculateUnifiedEthiopianPayroll(
 ): UnifiedPayrollCalcResult {
   const basicSalary = Math.max(0, Math.round((Number(input.basicSalary) || 0) * 100) / 100);
   const allowances = Math.max(0, Math.round((Number(input.allowances) || 0) * 100) / 100);
+  const overtimePay = Math.max(0, Math.round((Number(input.overtimePay) || 0) * 100) / 100);
+  const bonusAmount = Math.max(0, Math.round((Number(input.bonusAmount) || 0) * 100) / 100);
+  const absenceDeduction = Math.max(0, Math.round((Number(input.absenceDeduction) || 0) * 100) / 100);
+  const otherDeductions = Math.max(0, Math.round((Number(input.otherDeductions) || 0) * 100) / 100);
   const perDiemAllowance = Math.max(
     0,
     Math.round((Number(input.perDiemAllowance) || 0) * 100) / 100
@@ -568,15 +580,16 @@ export function calculateUnifiedEthiopianPayroll(
     Math.round((allowances - taxExemptTransport) * 100) / 100
   );
   const taxableAllowances = Math.round(
-    (taxableRegularAllowances + perDiemEvaluation.taxablePerDiemExcess) * 100
+    (taxableRegularAllowances + overtimePay + bonusAmount + perDiemEvaluation.taxablePerDiemExcess) * 100
   ) / 100;
 
   const totalExemptEarnings =
     Math.round((taxExemptTransport + perDiemEvaluation.nonTaxablePerDiem) * 100) / 100;
 
-  const taxableGross = Math.round((basicSalary + taxableAllowances) * 100) / 100;
+  const effectiveBasic = Math.max(0, Math.round((basicSalary - absenceDeduction) * 100) / 100);
+  const taxableGross = Math.round((effectiveBasic + taxableAllowances) * 100) / 100;
   const grossEarnings =
-    Math.round((basicSalary + allowances + perDiemAllowance) * 100) / 100;
+    Math.round((basicSalary + allowances + overtimePay + bonusAmount + perDiemAllowance) * 100) / 100;
 
   const incomeTax = Math.max(
     0,
@@ -590,14 +603,18 @@ export function calculateUnifiedEthiopianPayroll(
     Math.round(basicSalary * pensionEvaluation.employerPensionRate * 100) / 100;
 
   const totalStatutoryDeductions =
-    Math.round((employeePension7 + loanDeduction) * 100) / 100;
+    Math.round((employeePension7 + loanDeduction + absenceDeduction + otherDeductions) * 100) / 100;
   const totalAllDeductions =
-    Math.round((incomeTax + employeePension7 + loanDeduction) * 100) / 100;
-  const netPay = Math.round((grossEarnings - totalAllDeductions) * 100) / 100;
+    Math.round((incomeTax + totalStatutoryDeductions) * 100) / 100;
+  const netPay = Math.max(0, Math.round((grossEarnings - totalAllDeductions) * 100) / 100);
 
   return {
     basicSalary,
     allowances,
+    overtimePay,
+    bonusAmount,
+    absenceDeduction,
+    otherDeductions,
     perDiemAllowance,
     nonTaxablePerDiem: perDiemEvaluation.nonTaxablePerDiem,
     taxablePerDiemExcess: perDiemEvaluation.taxablePerDiemExcess,

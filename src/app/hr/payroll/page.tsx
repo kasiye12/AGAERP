@@ -1,6 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import PayrollClientView from "./PayrollClientView";
-import { SerializedPayrollRecord, PayrollRetirementAlert } from "./types";
+import {
+  SerializedPayrollRecord,
+  PayrollRetirementAlert,
+  PayrollPreparationEmployee,
+} from "./types";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
@@ -77,7 +81,21 @@ export default async function PayrollPage(props: PayrollPageProps) {
     ? { id: { in: accessibleProjectIds } }
     : undefined;
 
-  const [payrolls, prevPayrolls, employees, projects, workLocations, existingVoucher, pendingTimesheets, perDiemClaimsRaw, companySetting] = await Promise.all([
+  const [
+    payrolls,
+    prevPayrolls,
+    employees,
+    allEmployeesForPrep,
+    salaryGrades,
+    projects,
+    workLocations,
+    existingVoucher,
+    pendingTimesheets,
+    allApprovedTimesheets,
+    activeLoanInstallments,
+    perDiemClaimsRaw,
+    companySetting,
+  ] = await Promise.all([
     prisma.payrollRecord.findMany({
       where: payrollWhere,
       include: {
@@ -135,6 +153,24 @@ export default async function PayrollPage(props: PayrollPageProps) {
       },
       orderBy: { employeeCode: "asc" },
     }),
+    prisma.employee.findMany({
+      where:
+        accessibleProjectIds !== null
+          ? {
+              OR: [
+                { projectId: null },
+                { projectId: { in: accessibleProjectIds } },
+              ],
+            }
+          : undefined,
+      include: {
+        project: { select: { id: true, name: true } },
+      },
+      orderBy: { employeeCode: "asc" },
+    }),
+    prisma.salaryGrade.findMany({
+      select: { code: true, transportAllowance: true, responsibilityAllowance: true },
+    }),
     prisma.project.findMany({
       where: projectWhere,
       select: { id: true, code: true, name: true, location: true },
@@ -167,6 +203,39 @@ export default async function PayrollPage(props: PayrollPageProps) {
         employeeId: true,
         grossOtPay: true,
         totalOtHours: true,
+      },
+    }),
+    prisma.timeSheet.findMany({
+      where: {
+        month: currentMonth,
+        year: currentYear,
+        status: "APPROVED",
+      },
+      select: {
+        id: true,
+        timesheetNo: true,
+        employeeId: true,
+        daysAbsent: true,
+        dayOtHours: true,
+        nightOtHours: true,
+        restDayOtHours: true,
+        holidayOtHours: true,
+        totalOtHours: true,
+        grossOtPay: true,
+        syncedToPayroll: true,
+      },
+    }),
+    prisma.employeeLoanInstallment.findMany({
+      where: {
+        month: currentMonth,
+        year: currentYear,
+        status: "PENDING",
+        isPostponed: false,
+        loan: { status: "ACTIVE" },
+      },
+      select: {
+        scheduledAmount: true,
+        loan: { select: { employeeId: true } },
       },
     }),
     prisma.perDiemClaim.findMany({
@@ -247,10 +316,20 @@ export default async function PayrollPage(props: PayrollPageProps) {
   const serialized: SerializedPayrollRecord[] = payrolls.map((pr) => {
     const basic = Number(pr.basicSalary);
     const allowances = Number(pr.allowances);
+    const overtimeHours = Number((pr as any).overtimeHours || 0);
+    const overtimePay = Number((pr as any).overtimePay || 0);
+    const dayOtHours = Number((pr as any).dayOtHours || 0);
+    const nightOtHours = Number((pr as any).nightOtHours || 0);
+    const restDayOtHours = Number((pr as any).restDayOtHours || 0);
+    const holidayOtHours = Number((pr as any).holidayOtHours || 0);
+    const absenceDays = Number((pr as any).absenceDays || 0);
+    const absenceDeduction = Number((pr as any).absenceDeduction || 0);
+    const bonusAmount = Number((pr as any).bonusAmount || 0);
+    const otherDeductions = Number((pr as any).otherDeductions || 0);
     const perDiemAllowance = Number((pr as any).perDiemAllowance || 0);
     const nonTaxablePerDiem = Number((pr as any).nonTaxablePerDiem ?? perDiemAllowance);
     const taxablePerDiemExcess = Number((pr as any).taxablePerDiemExcess || 0);
-    const grossEarnings = basic + allowances + perDiemAllowance;
+    const grossEarnings = basic + allowances + overtimePay + bonusAmount + perDiemAllowance;
     const taxAmount = Number(pr.taxAmount);
     const loanDeduction = Number(pr.loanDeduction || 0);
 
@@ -316,6 +395,16 @@ export default async function PayrollPage(props: PayrollPageProps) {
       pensionId: pr.employee.pensionId,
       basicSalary: basic,
       allowances,
+      overtimeHours,
+      overtimePay,
+      dayOtHours,
+      nightOtHours,
+      restDayOtHours,
+      holidayOtHours,
+      absenceDays,
+      absenceDeduction,
+      bonusAmount,
+      otherDeductions,
       perDiemAllowance,
       nonTaxablePerDiem,
       taxablePerDiemExcess,
@@ -353,10 +442,20 @@ export default async function PayrollPage(props: PayrollPageProps) {
   const serializedPrev: SerializedPayrollRecord[] = prevPayrolls.map((pr) => {
     const basic = Number(pr.basicSalary);
     const allowances = Number(pr.allowances);
+    const overtimeHours = Number((pr as any).overtimeHours || 0);
+    const overtimePay = Number((pr as any).overtimePay || 0);
+    const dayOtHours = Number((pr as any).dayOtHours || 0);
+    const nightOtHours = Number((pr as any).nightOtHours || 0);
+    const restDayOtHours = Number((pr as any).restDayOtHours || 0);
+    const holidayOtHours = Number((pr as any).holidayOtHours || 0);
+    const absenceDays = Number((pr as any).absenceDays || 0);
+    const absenceDeduction = Number((pr as any).absenceDeduction || 0);
+    const bonusAmount = Number((pr as any).bonusAmount || 0);
+    const otherDeductions = Number((pr as any).otherDeductions || 0);
     const perDiemAllowance = Number((pr as any).perDiemAllowance || 0);
     const nonTaxablePerDiem = Number((pr as any).nonTaxablePerDiem ?? perDiemAllowance);
     const taxablePerDiemExcess = Number((pr as any).taxablePerDiemExcess || 0);
-    const grossEarnings = basic + allowances + perDiemAllowance;
+    const grossEarnings = basic + allowances + overtimePay + bonusAmount + perDiemAllowance;
     const taxAmount = Number(pr.taxAmount);
     const loanDeduction = Number(pr.loanDeduction || 0);
 
@@ -413,6 +512,16 @@ export default async function PayrollPage(props: PayrollPageProps) {
       pensionId: pr.employee.pensionId,
       basicSalary: basic,
       allowances,
+      overtimeHours,
+      overtimePay,
+      dayOtHours,
+      nightOtHours,
+      restDayOtHours,
+      holidayOtHours,
+      absenceDays,
+      absenceDeduction,
+      bonusAmount,
+      otherDeductions,
       perDiemAllowance,
       nonTaxablePerDiem,
       taxablePerDiemExcess,
@@ -505,6 +614,116 @@ export default async function PayrollPage(props: PayrollPageProps) {
     .filter((item): item is PayrollRetirementAlert => item !== null)
     .sort((a, b) => (a.daysUntilRetirement ?? 9999) - (b.daysUntilRetirement ?? 9999));
 
+  const serializedByEmpId = new Map(serialized.map((r) => [r.employeeId, r]));
+  const gradeAllowanceMap = new Map(
+    salaryGrades.map((g) => [
+      g.code,
+      Math.round(
+        (Number(g.transportAllowance || 0) + Number(g.responsibilityAllowance || 0)) * 100
+      ) / 100,
+    ])
+  );
+  const fullTimesheetByEmpId = new Map(
+    allApprovedTimesheets.map((ts) => [ts.employeeId, ts])
+  );
+  const scheduledLoanByEmpId = new Map<string, number>();
+  for (const inst of activeLoanInstallments) {
+    const eid = inst.loan.employeeId;
+    scheduledLoanByEmpId.set(
+      eid,
+      Math.round(((scheduledLoanByEmpId.get(eid) || 0) + Number(inst.scheduledAmount || 0)) * 100) / 100
+    );
+  }
+  const perDiemSummaryByEmpId = new Map<
+    string,
+    { totalAmount: number; nonTaxableAmount: number; taxableExcessAmount: number; totalDays: number }
+  >();
+  for (const pd of perDiemClaimsRaw) {
+    if (pd.status !== "APPROVED" && pd.status !== "SYNCED_TO_PAYROLL") continue;
+    const prev = perDiemSummaryByEmpId.get(pd.employeeId) || {
+      totalAmount: 0,
+      nonTaxableAmount: 0,
+      taxableExcessAmount: 0,
+      totalDays: 0,
+    };
+    prev.totalAmount += Number(pd.grossAmount || 0);
+    prev.nonTaxableAmount += Number(pd.nonTaxableAmount || 0);
+    prev.taxableExcessAmount += Number(pd.taxableExcessAmount || 0);
+    prev.totalDays += Number(pd.totalDays || 0);
+    perDiemSummaryByEmpId.set(pd.employeeId, prev);
+  }
+
+  const preparationEmployees: PayrollPreparationEmployee[] = allEmployeesForPrep.map((e) => {
+    const retAge = Number(e.retirementAge ?? 60);
+    const rInfo = calculateRetirementInfo(e.dateOfBirth, retAge);
+    const basicSalary = Number(e.basicSalary || 0);
+    let defaultGradeAllowance = 2200;
+    if (e.grade && gradeAllowanceMap.has(e.grade)) {
+      defaultGradeAllowance = gradeAllowanceMap.get(e.grade) || 2200;
+    } else if (e.department === "Engineering" || e.department === "Operations") {
+      defaultGradeAllowance = basicSalary > 30000 ? 5000 : 3500;
+    } else if (e.department === "Finance" || e.department === "HR & Legal") {
+      defaultGradeAllowance = 2500;
+    } else if (e.department === "Logistics") {
+      defaultGradeAllowance = 3000;
+    }
+
+    const ts = fullTimesheetByEmpId.get(e.id);
+    const isAutoExempt = rInfo.isRetirementReached || Boolean(e.isPensionExempt);
+
+    return {
+      employeeId: e.id,
+      employeeCode: e.employeeCode,
+      employeeName: `${e.firstName} ${e.lastName}`,
+      department: e.department,
+      position: e.position,
+      location: e.location || "Addis Ababa Head Office",
+      projectId: e.projectId,
+      projectName: e.project?.name || null,
+      employmentType: e.employmentType || "PERMANENT",
+      employmentStatus: e.status,
+      tinNumber: e.tinNumber,
+      pensionId: e.pensionId,
+      bankAccount: e.bankAccount,
+      grade: e.grade,
+      dateOfBirth: e.dateOfBirth ? e.dateOfBirth.toISOString() : null,
+      retirementAge: retAge,
+      currentAge: rInfo.currentAge,
+      isRetirementReached: rInfo.isRetirementReached,
+      isPensionExempt: isAutoExempt,
+      pensionExemptReason: rInfo.isRetirementReached
+        ? "OVER_60"
+        : e.pensionExemptReason || null,
+      hasOtherCompanyPension: Boolean(e.hasOtherCompanyPension),
+      employeePensionRate: isAutoExempt ? 0 : Number(e.employeePensionRate ?? 7),
+      employerPensionRate: isAutoExempt ? 0 : Number(e.employerPensionRate ?? 11),
+      masterBasicSalary: basicSalary,
+      defaultGradeAllowance,
+      scheduledLoanDeduction: scheduledLoanByEmpId.get(e.id) || 0,
+      approvedTimesheet: ts
+        ? {
+            timesheetId: ts.id,
+            timesheetNo: ts.timesheetNo,
+            daysAbsent: Number(ts.daysAbsent || 0),
+            dayOtHours: Number(ts.dayOtHours || 0),
+            nightOtHours: Number(ts.nightOtHours || 0),
+            restDayOtHours: Number(ts.restDayOtHours || 0),
+            holidayOtHours: Number(ts.holidayOtHours || 0),
+            totalOtHours: Number(ts.totalOtHours || 0),
+            grossOtPay: Number(ts.grossOtPay || 0),
+            syncedToPayroll: ts.syncedToPayroll,
+          }
+        : null,
+      approvedPerDiem: perDiemSummaryByEmpId.get(e.id) || {
+        totalAmount: 0,
+        nonTaxableAmount: 0,
+        taxableExcessAmount: 0,
+        totalDays: 0,
+      },
+      existingRecord: serializedByEmpId.get(e.id) || null,
+    };
+  });
+
   const activeEmployees = employees.map((e) => ({
     id: e.id,
     employeeCode: e.employeeCode,
@@ -547,6 +766,7 @@ export default async function PayrollPage(props: PayrollPageProps) {
         prevYear={prevYear}
         perDiemClaims={serializedPerDiemClaims}
         activeEmployees={activeEmployees}
+        preparationEmployees={preparationEmployees}
         retirementAlerts={retirementAlerts}
         companyInfo={companyInfo}
       />
