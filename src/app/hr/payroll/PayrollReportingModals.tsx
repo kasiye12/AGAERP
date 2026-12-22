@@ -561,7 +561,22 @@ export function MoRevPIT01Modal({
   ];
 
   payrolls.forEach((p) => {
-    const taxable = p.basicSalary + Math.max(0, p.allowances - 2200) + ((p as any).taxablePerDiemExcess || 0);
+    const hasSplit =
+      (p.transportAllowance !== undefined && Number(p.transportAllowance) > 0) ||
+      (p.otherAllowances !== undefined && Number(p.otherAllowances) > 0);
+    const transportExempt = hasSplit
+      ? Number(p.transportAllowance || 0)
+      : Math.min(p.allowances, 2200);
+    const otherTaxableAllowances = hasSplit
+      ? Number(p.otherAllowances || 0)
+      : Math.max(0, p.allowances - transportExempt);
+    const effectiveBasic = Math.max(0, p.basicSalary - (p.absenceDeduction || 0));
+    const taxable =
+      effectiveBasic +
+      otherTaxableAllowances +
+      (p.overtimePay || 0) +
+      (p.bonusAmount || 0) +
+      ((p as any).taxablePerDiemExcess || 0);
     const tax = p.taxAmount;
     if (taxable <= 2000) {
       brackets[0].count++;

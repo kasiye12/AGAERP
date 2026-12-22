@@ -122,9 +122,10 @@ export async function generateMonthlyPayroll(
     const gradeAllowanceMap = new Map(
       salaryGrades.map((g) => [
         g.code,
-        Math.round(
-          (Number(g.transportAllowance || 0) + Number(g.responsibilityAllowance || 0)) * 100
-        ) / 100,
+        {
+          transport: Math.round(Number(g.transportAllowance || 0) * 100) / 100,
+          other: Math.round(Number(g.responsibilityAllowance || 0) * 100) / 100,
+        },
       ])
     );
 
@@ -150,20 +151,36 @@ export async function generateMonthlyPayroll(
         },
       });
 
-      // Preserve previously adjusted allowance if record already exists; else use SalaryGrade / Ethiopian transport policy
+      // Preserve previously adjusted allowance split if record already exists; else split Non-Taxable Transport vs Taxable Prof/Other
+      let transportAllowance = existingRec
+        ? Number((existingRec as any).transportAllowance || 0)
+        : 0;
+      let otherAllowances = existingRec
+        ? Number((existingRec as any).otherAllowances || 0)
+        : 0;
       let allowance = existingRec ? Number(existingRec.allowances || 0) : 0;
+
       if (!existingRec) {
         if (emp.grade && gradeAllowanceMap.has(emp.grade)) {
-          allowance = gradeAllowanceMap.get(emp.grade) || 2200;
-        } else if (emp.department === "Engineering" || emp.department === "Operations") {
-          allowance = basic > 30000 ? 5000 : 3500;
-        } else if (emp.department === "Finance" || emp.department === "HR & Legal") {
-          allowance = 2500;
-        } else if (emp.department === "Logistics") {
-          allowance = 3000;
+          const gAlloc = gradeAllowanceMap.get(emp.grade)!;
+          transportAllowance = gAlloc.transport;
+          otherAllowances = gAlloc.other;
         } else {
-          allowance = 2200;
+          transportAllowance = 2200;
+          if (emp.department === "Engineering" || emp.department === "Operations") {
+            otherAllowances = basic > 30000 ? 2800 : 1300;
+          } else if (emp.department === "Finance" || emp.department === "HR & Legal") {
+            otherAllowances = 300;
+          } else if (emp.department === "Logistics") {
+            otherAllowances = 800;
+          } else {
+            otherAllowances = 0;
+          }
         }
+        allowance = Math.round((transportAllowance + otherAllowances) * 100) / 100;
+      } else if (transportAllowance === 0 && otherAllowances === 0 && allowance > 0) {
+        transportAllowance = Math.min(allowance, 2200);
+        otherAllowances = Math.max(0, allowance - transportAllowance);
       }
 
       // Check approved unsynced Per Diem claims for this employee & period
@@ -225,6 +242,8 @@ export async function generateMonthlyPayroll(
       const calc = calculateUnifiedEthiopianPayroll({
         basicSalary: basic,
         allowances: allowance,
+        transportAllowance,
+        otherAllowances,
         perDiemAllowance,
         perDiemDays: perDiemDays || 1,
         perDiemControlMode,
@@ -247,6 +266,8 @@ export async function generateMonthlyPayroll(
           ? calculateUnifiedEthiopianPayroll({
               basicSalary: basic,
               allowances: allowance + finalExcessPd,
+              transportAllowance,
+              otherAllowances: otherAllowances + finalExcessPd,
               perDiemAllowance: 0,
               loanDeduction: totalLoanDeduction,
               dateOfBirth: emp.dateOfBirth,
@@ -275,7 +296,9 @@ export async function generateMonthlyPayroll(
         },
         update: {
           basicSalary: basic,
-          allowances: allowance,
+          allowances: calc.allowances,
+          transportAllowance: calc.transportAllowance,
+          otherAllowances: calc.otherAllowances,
           perDiemAllowance,
           nonTaxablePerDiem: finalNonTaxablePd,
           taxablePerDiemExcess: finalExcessPd,
@@ -297,7 +320,9 @@ export async function generateMonthlyPayroll(
           month,
           year,
           basicSalary: basic,
-          allowances: allowance,
+          allowances: calc.allowances,
+          transportAllowance: calc.transportAllowance,
+          otherAllowances: calc.otherAllowances,
           perDiemAllowance,
           nonTaxablePerDiem: finalNonTaxablePd,
           taxablePerDiemExcess: finalExcessPd,
@@ -391,6 +416,8 @@ export async function updatePayrollRecord(
       id,
       basicSalary: formData.get("basicSalary"),
       allowances: formData.get("allowances"),
+      transportAllowance: formData.get("transportAllowance") ?? undefined,
+      otherAllowances: formData.get("otherAllowances") ?? undefined,
       perDiemAllowance: formData.get("perDiemAllowance") ?? 0,
       perDiemDays: formData.get("perDiemDays") ?? 0,
       perDiemDailyRate: formData.get("perDiemDailyRate") ?? 0,
@@ -429,6 +456,8 @@ export async function updatePayrollRecord(
     const {
       basicSalary,
       allowances,
+      transportAllowance,
+      otherAllowances,
       perDiemAllowance,
       perDiemDays,
       perDiemDailyRate,
@@ -472,6 +501,8 @@ export async function updatePayrollRecord(
     const calc = calculateUnifiedEthiopianPayroll({
       basicSalary,
       allowances,
+      transportAllowance: transportAllowance ?? undefined,
+      otherAllowances: otherAllowances ?? undefined,
       perDiemAllowance: perDiemAllowance ?? 0,
       perDiemDays: perDiemDays || 1,
       distanceKm: distanceKm ?? 30,
@@ -492,7 +523,9 @@ export async function updatePayrollRecord(
       where: { id },
       data: {
         basicSalary,
-        allowances,
+        allowances: calc.allowances,
+        transportAllowance: calc.transportAllowance,
+        otherAllowances: calc.otherAllowances,
         perDiemAllowance: calc.perDiemAllowance,
         nonTaxablePerDiem: calc.nonTaxablePerDiem,
         taxablePerDiemExcess: calc.taxablePerDiemExcess,
@@ -1996,7 +2029,17 @@ export async function batchSavePreparedPayrolls(input: {
       }
 
       const basicSalary = Math.max(0, Number(row.basicSalary) || 0);
-      const allowances = Math.max(0, Number(row.allowances) || 0);
+      const hasSplit =
+        row.transportAllowance !== undefined || row.otherAllowances !== undefined;
+      const transportAllowance = hasSplit
+        ? Math.max(0, Number(row.transportAllowance) || 0)
+        : undefined;
+      const otherAllowances = hasSplit
+        ? Math.max(0, Number(row.otherAllowances) || 0)
+        : undefined;
+      const allowances = hasSplit
+        ? Math.round(((transportAllowance || 0) + (otherAllowances || 0)) * 100) / 100
+        : Math.max(0, Number(row.allowances) || 0);
       const overtimeHours = Math.max(0, Number(row.overtimeHours) || 0);
       const overtimePay = Math.max(0, Number(row.overtimePay) || 0);
       const dayOtHours = Math.max(0, Number(row.dayOtHours) || 0);
@@ -2033,6 +2076,8 @@ export async function batchSavePreparedPayrolls(input: {
       const calc = calculateUnifiedEthiopianPayroll({
         basicSalary,
         allowances,
+        transportAllowance,
+        otherAllowances,
         overtimePay,
         bonusAmount,
         absenceDeduction,
@@ -2062,7 +2107,9 @@ export async function batchSavePreparedPayrolls(input: {
         },
         update: {
           basicSalary,
-          allowances,
+          allowances: calc.allowances,
+          transportAllowance: calc.transportAllowance,
+          otherAllowances: calc.otherAllowances,
           overtimeHours,
           overtimePay,
           dayOtHours,
@@ -2093,7 +2140,9 @@ export async function batchSavePreparedPayrolls(input: {
           month,
           year,
           basicSalary,
-          allowances,
+          allowances: calc.allowances,
+          transportAllowance: calc.transportAllowance,
+          otherAllowances: calc.otherAllowances,
           overtimeHours,
           overtimePay,
           dayOtHours,

@@ -10,6 +10,8 @@ export interface SerializedPayrollRecord {
   pensionId: string | null;
   basicSalary: number;
   allowances: number;
+  transportAllowance?: number;
+  otherAllowances?: number;
   overtimeHours?: number;
   overtimePay?: number;
   dayOtHours?: number;
@@ -170,6 +172,8 @@ export interface PayrollPreparationEmployee {
   employeePensionRate: number;
   employerPensionRate: number;
   masterBasicSalary: number;
+  defaultTransportAllowance: number;
+  defaultOtherAllowances: number;
   defaultGradeAllowance: number;
   scheduledLoanDeduction: number;
   approvedTimesheet: {
@@ -197,6 +201,8 @@ export interface BatchPreparePayrollRowInput {
   employeeId: string;
   basicSalary: number;
   allowances: number;
+  transportAllowance?: number;
+  otherAllowances?: number;
   overtimeHours: number;
   overtimePay: number;
   dayOtHours: number;
@@ -230,7 +236,19 @@ export function formatEtb(amount: number): string {
  */
 export function getPayrollLineBreakdown(p: SerializedPayrollRecord) {
   const basic = Number(p.basicSalary) || 0;
-  const allowances = Number(p.allowances) || 0;
+  const rawAllowances = Number(p.allowances) || 0;
+  const hasExplicitSplit =
+    (p.transportAllowance !== undefined && Number(p.transportAllowance) > 0) ||
+    (p.otherAllowances !== undefined && Number(p.otherAllowances) > 0);
+  const transportAllowance = hasExplicitSplit
+    ? Number(p.transportAllowance) || 0
+    : Math.min(rawAllowances, 2200);
+  const otherAllowances = hasExplicitSplit
+    ? Number(p.otherAllowances) || 0
+    : Math.max(0, rawAllowances - transportAllowance);
+  const allowances = hasExplicitSplit
+    ? Math.round((transportAllowance + otherAllowances) * 100) / 100
+    : rawAllowances;
   const overtimePay = Number(p.overtimePay) || 0;
   const overtimeHours = Number(p.overtimeHours) || 0;
   const absenceDays = Number(p.absenceDays) || 0;
@@ -240,8 +258,8 @@ export function getPayrollLineBreakdown(p: SerializedPayrollRecord) {
   const perDiem = Number(p.perDiemAllowance) || 0;
   const nonTaxablePerDiem = Number(p.nonTaxablePerDiem ?? perDiem);
   const taxablePerDiemExcess = Number(p.taxablePerDiemExcess) || 0;
-  const exemptTransport = Math.min(allowances, 2200);
-  const taxableRegularAllowances = Math.max(0, allowances - exemptTransport);
+  const exemptTransport = transportAllowance;
+  const taxableRegularAllowances = otherAllowances;
   const effectiveBasic = Math.max(0, basic - absenceDeduction);
   const taxableIncome =
     Math.round(
@@ -260,6 +278,8 @@ export function getPayrollLineBreakdown(p: SerializedPayrollRecord) {
   return {
     basic,
     allowances,
+    transportAllowance,
+    otherAllowances,
     overtimeHours,
     overtimePay,
     absenceDays,

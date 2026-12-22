@@ -305,6 +305,8 @@ export function EditPayrollRecordModal({
     department: string;
     basicSalary: number;
     allowances: number;
+    transportAllowance?: number;
+    otherAllowances?: number;
     perDiemAllowance?: number;
     nonTaxablePerDiem?: number;
     taxablePerDiemExcess?: number;
@@ -339,10 +341,21 @@ export function EditPayrollRecordModal({
   const [basicSalary, setBasicSalary] = useState(record.basicSalary);
 
   // Additional Payment Itemized Breakdown States
+  const initialTransport =
+    record.transportAllowance !== undefined &&
+    (record.transportAllowance > 0 || (record.otherAllowances ?? 0) > 0)
+      ? record.transportAllowance
+      : Math.min(record.allowances, 2200);
+  const initialOtherAllow =
+    record.otherAllowances !== undefined &&
+    ((record.transportAllowance ?? 0) > 0 || record.otherAllowances > 0)
+      ? record.otherAllowances
+      : Math.max(0, record.allowances - initialTransport);
+
   const [entryMode, setEntryMode] = useState<"itemized" | "lumpSum">("itemized");
-  const [transportAllowance, setTransportAllowance] = useState(Math.min(record.allowances, 2200));
+  const [transportAllowance, setTransportAllowance] = useState(initialTransport);
   const [overtimePay, setOvertimePay] = useState(0);
-  const [siteRespoAllowance, setSiteRespoAllowance] = useState(Math.max(0, record.allowances - 2200));
+  const [siteRespoAllowance, setSiteRespoAllowance] = useState(initialOtherAllow);
   const [bonusOther, setBonusOther] = useState(0);
   const [lumpSumAllowance, setLumpSumAllowance] = useState(record.allowances);
 
@@ -417,9 +430,20 @@ export function EditPayrollRecordModal({
     ? "MANUAL_DISABLED"
     : null;
 
+  const taxableOtherAllowances =
+    entryMode === "itemized"
+      ? Math.round((overtimePay + siteRespoAllowance + bonusOther) * 100) / 100
+      : Math.max(0, lumpSumAllowance - Math.min(lumpSumAllowance, 2200));
+  const effectiveTransportAllowance =
+    entryMode === "itemized"
+      ? Math.max(0, transportAllowance)
+      : Math.min(lumpSumAllowance, 2200);
+
   const calc = calculateUnifiedEthiopianPayroll({
     basicSalary,
     allowances: totalAllowances,
+    transportAllowance: effectiveTransportAllowance,
+    otherAllowances: taxableOtherAllowances,
     perDiemAllowance,
     perDiemDays: perDiemDays || 1,
     distanceKm,
@@ -449,6 +473,8 @@ export function EditPayrollRecordModal({
     const formData = new FormData();
     formData.append("basicSalary", String(basicSalary));
     formData.append("allowances", String(totalAllowances));
+    formData.append("transportAllowance", String(effectiveTransportAllowance));
+    formData.append("otherAllowances", String(taxableOtherAllowances));
     formData.append("perDiemAllowance", String(perDiemAllowance));
     formData.append("perDiemDays", String(perDiemDays));
     formData.append("perDiemDailyRate", String(perDiemDailyRate));
@@ -579,7 +605,7 @@ export function EditPayrollRecordModal({
                           🚚 Transportation Allowance (ETB)
                         </span>
                         <span className="text-[10px] text-emerald-600 font-bold bg-emerald-50 dark:bg-emerald-950 px-1.5 py-0.5 rounded">
-                          Tax-Free up to 2,200 ETB
+                          100% Non-Taxable Transport
                         </span>
                       </div>
                       <input
@@ -640,9 +666,9 @@ export function EditPayrollRecordModal({
                     <div>
                       <div className="flex justify-between items-center mb-1">
                         <span className="font-semibold text-gray-700 dark:text-gray-300">
-                          🏗️ Site Hardship / Responsibility Allowance (ETB)
+                          🏗️ Professional / Site / Responsibility Allowance (ETB)
                         </span>
-                        <span className="text-[10px] text-gray-500">Taxable</span>
+                        <span className="text-[10px] text-blue-600 font-bold bg-blue-50 dark:bg-blue-950 px-1.5 py-0.5 rounded">Taxable Allowance</span>
                       </div>
                       <input
                         type="number"

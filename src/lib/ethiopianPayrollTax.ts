@@ -472,6 +472,10 @@ export function evaluatePensionApplicability(
 export interface UnifiedPayrollCalcInput {
   basicSalary: number;
   allowances?: number;
+  /** Explicitly separated Non-Taxable Transport Allowance (ETB) */
+  transportAllowance?: number;
+  /** Explicitly separated Taxable Professional / Site / Responsibility Allowances (ETB) */
+  otherAllowances?: number;
   overtimePay?: number;
   bonusAmount?: number;
   absenceDeduction?: number;
@@ -500,6 +504,8 @@ export interface UnifiedPayrollCalcInput {
 export interface UnifiedPayrollCalcResult {
   basicSalary: number;
   allowances: number;
+  transportAllowance: number;
+  otherAllowances: number;
   overtimePay: number;
   bonusAmount: number;
   absenceDeduction: number;
@@ -536,7 +542,18 @@ export function calculateUnifiedEthiopianPayroll(
   input: UnifiedPayrollCalcInput
 ): UnifiedPayrollCalcResult {
   const basicSalary = Math.max(0, Math.round((Number(input.basicSalary) || 0) * 100) / 100);
-  const allowances = Math.max(0, Math.round((Number(input.allowances) || 0) * 100) / 100);
+  const hasExplicitAllowanceSplit =
+    input.transportAllowance !== undefined || input.otherAllowances !== undefined;
+  const transportAllowance = hasExplicitAllowanceSplit
+    ? Math.max(0, Math.round((Number(input.transportAllowance) || 0) * 100) / 100)
+    : Math.min(Math.max(0, Math.round((Number(input.allowances) || 0) * 100) / 100), 2200);
+  const otherAllowances = hasExplicitAllowanceSplit
+    ? Math.max(0, Math.round((Number(input.otherAllowances) || 0) * 100) / 100)
+    : Math.max(
+        0,
+        Math.round(((Number(input.allowances) || 0) - transportAllowance) * 100) / 100
+      );
+  const allowances = Math.round((transportAllowance + otherAllowances) * 100) / 100;
   const overtimePay = Math.max(0, Math.round((Number(input.overtimePay) || 0) * 100) / 100);
   const bonusAmount = Math.max(0, Math.round((Number(input.bonusAmount) || 0) * 100) / 100);
   const absenceDeduction = Math.max(0, Math.round((Number(input.absenceDeduction) || 0) * 100) / 100);
@@ -573,12 +590,9 @@ export function calculateUnifiedEthiopianPayroll(
     asOfDate: input.asOfDate,
   });
 
-  // Transport allowance exemption up to 2,200 ETB (MoREV Directive)
-  const taxExemptTransport = Math.min(allowances, 2200);
-  const taxableRegularAllowances = Math.max(
-    0,
-    Math.round((allowances - taxExemptTransport) * 100) / 100
-  );
+  // Transport allowance is non-taxable; Professional / Site / Responsibility allowances are taxable
+  const taxExemptTransport = transportAllowance;
+  const taxableRegularAllowances = otherAllowances;
   const taxableAllowances = Math.round(
     (taxableRegularAllowances + overtimePay + bonusAmount + perDiemEvaluation.taxablePerDiemExcess) * 100
   ) / 100;
@@ -611,6 +625,8 @@ export function calculateUnifiedEthiopianPayroll(
   return {
     basicSalary,
     allowances,
+    transportAllowance,
+    otherAllowances,
     overtimePay,
     bonusAmount,
     absenceDeduction,

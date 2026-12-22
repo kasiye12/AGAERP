@@ -2298,9 +2298,11 @@ model PayrollRecord {
   month      Int // 1-12
   year       Int // e.g. 2026
 
-  basicSalary   Decimal @db.Decimal(15, 2)
-  allowances    Decimal @default(0) @db.Decimal(15, 2)
-  overtimeHours Decimal @default(0) @db.Decimal(8, 2)
+  basicSalary        Decimal @db.Decimal(15, 2)
+  allowances         Decimal @default(0) @db.Decimal(15, 2)
+  transportAllowance Decimal @default(0) @db.Decimal(15, 2)
+  otherAllowances    Decimal @default(0) @db.Decimal(15, 2)
+  overtimeHours      Decimal @default(0) @db.Decimal(8, 2)
   overtimePay   Decimal @default(0) @db.Decimal(15, 2)
   dayOtHours    Decimal @default(0) @db.Decimal(8, 2)
   nightOtHours  Decimal @default(0) @db.Decimal(8, 2)

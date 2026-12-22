@@ -315,7 +315,15 @@ export default async function PayrollPage(props: PayrollPageProps) {
 
   const serialized: SerializedPayrollRecord[] = payrolls.map((pr) => {
     const basic = Number(pr.basicSalary);
-    const allowances = Number(pr.allowances);
+    const rawAllowances = Number(pr.allowances);
+    const storedTr = Number((pr as any).transportAllowance || 0);
+    const storedOther = Number((pr as any).otherAllowances || 0);
+    const hasSplit = storedTr > 0 || storedOther > 0;
+    const transportAllowance = hasSplit ? storedTr : Math.min(rawAllowances, 2200);
+    const otherAllowances = hasSplit ? storedOther : Math.max(0, rawAllowances - transportAllowance);
+    const allowances = hasSplit
+      ? Math.round((transportAllowance + otherAllowances) * 100) / 100
+      : rawAllowances;
     const overtimeHours = Number((pr as any).overtimeHours || 0);
     const overtimePay = Number((pr as any).overtimePay || 0);
     const dayOtHours = Number((pr as any).dayOtHours || 0);
@@ -395,6 +403,8 @@ export default async function PayrollPage(props: PayrollPageProps) {
       pensionId: pr.employee.pensionId,
       basicSalary: basic,
       allowances,
+      transportAllowance,
+      otherAllowances,
       overtimeHours,
       overtimePay,
       dayOtHours,
@@ -441,7 +451,15 @@ export default async function PayrollPage(props: PayrollPageProps) {
 
   const serializedPrev: SerializedPayrollRecord[] = prevPayrolls.map((pr) => {
     const basic = Number(pr.basicSalary);
-    const allowances = Number(pr.allowances);
+    const rawAllowances = Number(pr.allowances);
+    const storedTr = Number((pr as any).transportAllowance || 0);
+    const storedOther = Number((pr as any).otherAllowances || 0);
+    const hasSplit = storedTr > 0 || storedOther > 0;
+    const transportAllowance = hasSplit ? storedTr : Math.min(rawAllowances, 2200);
+    const otherAllowances = hasSplit ? storedOther : Math.max(0, rawAllowances - transportAllowance);
+    const allowances = hasSplit
+      ? Math.round((transportAllowance + otherAllowances) * 100) / 100
+      : rawAllowances;
     const overtimeHours = Number((pr as any).overtimeHours || 0);
     const overtimePay = Number((pr as any).overtimePay || 0);
     const dayOtHours = Number((pr as any).dayOtHours || 0);
@@ -512,6 +530,8 @@ export default async function PayrollPage(props: PayrollPageProps) {
       pensionId: pr.employee.pensionId,
       basicSalary: basic,
       allowances,
+      transportAllowance,
+      otherAllowances,
       overtimeHours,
       overtimePay,
       dayOtHours,
@@ -618,9 +638,10 @@ export default async function PayrollPage(props: PayrollPageProps) {
   const gradeAllowanceMap = new Map(
     salaryGrades.map((g) => [
       g.code,
-      Math.round(
-        (Number(g.transportAllowance || 0) + Number(g.responsibilityAllowance || 0)) * 100
-      ) / 100,
+      {
+        transport: Math.round(Number(g.transportAllowance || 0) * 100) / 100,
+        other: Math.round(Number(g.responsibilityAllowance || 0) * 100) / 100,
+      },
     ])
   );
   const fullTimesheetByEmpId = new Map(
@@ -657,16 +678,21 @@ export default async function PayrollPage(props: PayrollPageProps) {
     const retAge = Number(e.retirementAge ?? 60);
     const rInfo = calculateRetirementInfo(e.dateOfBirth, retAge);
     const basicSalary = Number(e.basicSalary || 0);
-    let defaultGradeAllowance = 2200;
+    let defaultTransportAllowance = 2200;
+    let defaultOtherAllowances = 0;
     if (e.grade && gradeAllowanceMap.has(e.grade)) {
-      defaultGradeAllowance = gradeAllowanceMap.get(e.grade) || 2200;
+      const gAlloc = gradeAllowanceMap.get(e.grade)!;
+      defaultTransportAllowance = gAlloc.transport;
+      defaultOtherAllowances = gAlloc.other;
     } else if (e.department === "Engineering" || e.department === "Operations") {
-      defaultGradeAllowance = basicSalary > 30000 ? 5000 : 3500;
+      defaultOtherAllowances = basicSalary > 30000 ? 2800 : 1300;
     } else if (e.department === "Finance" || e.department === "HR & Legal") {
-      defaultGradeAllowance = 2500;
+      defaultOtherAllowances = 300;
     } else if (e.department === "Logistics") {
-      defaultGradeAllowance = 3000;
+      defaultOtherAllowances = 800;
     }
+    const defaultGradeAllowance =
+      Math.round((defaultTransportAllowance + defaultOtherAllowances) * 100) / 100;
 
     const ts = fullTimesheetByEmpId.get(e.id);
     const isAutoExempt = rInfo.isRetirementReached || Boolean(e.isPensionExempt);
@@ -698,6 +724,8 @@ export default async function PayrollPage(props: PayrollPageProps) {
       employeePensionRate: isAutoExempt ? 0 : Number(e.employeePensionRate ?? 7),
       employerPensionRate: isAutoExempt ? 0 : Number(e.employerPensionRate ?? 11),
       masterBasicSalary: basicSalary,
+      defaultTransportAllowance,
+      defaultOtherAllowances,
       defaultGradeAllowance,
       scheduledLoanDeduction: scheduledLoanByEmpId.get(e.id) || 0,
       approvedTimesheet: ts

@@ -1041,7 +1041,17 @@ export default function PayrollClientView({
                             {formatEtb(b.basic)}
                           </td>
                           <td className="py-3 px-3 text-right font-mono">
-                            <div>{formatEtb(b.allowances)}</div>
+                            <div title="Total Regular Allowances">{formatEtb(b.allowances)}</div>
+                            {b.transportAllowance > 0 && (
+                              <div className="text-[9px] text-emerald-600">
+                                Tr: {formatEtb(b.transportAllowance)} (Non-Tax)
+                              </div>
+                            )}
+                            {b.otherAllowances > 0 && (
+                              <div className="text-[9px] text-blue-600">
+                                Prof/Oth: {formatEtb(b.otherAllowances)} (Tax)
+                              </div>
+                            )}
                             {b.overtimePay > 0 && (
                               <div className="text-[10px] text-amber-600">
                                 +{formatEtb(b.overtimePay)} OT

@@ -1446,6 +1446,8 @@ export const UpdatePayrollRecordSchema = z.object({
   id: stringNonEmpty("Payroll Record ID"),
   basicSalary: positiveNumberCoerce("Basic Salary (ETB)"),
   allowances: numberCoerce("Allowances (ETB)", 0),
+  transportAllowance: optionalNumberCoerce("Transport Allowance (ETB)", 0),
+  otherAllowances: optionalNumberCoerce("Professional / Other Allowances (ETB)", 0),
   perDiemAllowance: optionalNumberCoerce("Per Diem (ETB)", 0).default(0),
   perDiemDays: z.coerce.number().int().min(0).max(31).optional().default(0),
   perDiemDailyRate: optionalNumberCoerce("Per Diem Daily Rate (ETB)", 0).default(0),

@@ -51,7 +51,8 @@ interface MultiEmployeePreparationPanelProps {
 
 interface RowDraft {
   basicSalary: number;
-  allowances: number;
+  transportAllowance: number;
+  otherAllowances: number;
   dayOtHours: number;
   nightOtHours: number;
   restDayOtHours: number;
@@ -67,9 +68,21 @@ interface RowDraft {
 function buildInitialDraft(emp: PayrollPreparationEmployee): RowDraft {
   const rec = emp.existingRecord;
   if (rec) {
+    const recTr =
+      rec.transportAllowance !== undefined &&
+      (rec.transportAllowance > 0 || (rec.otherAllowances ?? 0) > 0)
+        ? rec.transportAllowance
+        : Math.min(rec.allowances, 2200);
+    const recOther =
+      rec.otherAllowances !== undefined &&
+      ((rec.transportAllowance ?? 0) > 0 || rec.otherAllowances > 0)
+        ? rec.otherAllowances
+        : Math.max(0, rec.allowances - recTr);
+
     return {
       basicSalary: rec.basicSalary,
-      allowances: rec.allowances,
+      transportAllowance: recTr,
+      otherAllowances: recOther,
       dayOtHours: rec.dayOtHours ?? 0,
       nightOtHours: rec.nightOtHours ?? 0,
       restDayOtHours: rec.restDayOtHours ?? 0,
@@ -97,7 +110,8 @@ function buildInitialDraft(emp: PayrollPreparationEmployee): RowDraft {
   const ts = emp.approvedTimesheet;
   return {
     basicSalary: emp.masterBasicSalary,
-    allowances: emp.defaultGradeAllowance,
+    transportAllowance: emp.defaultTransportAllowance,
+    otherAllowances: emp.defaultOtherAllowances,
     dayOtHours: ts?.dayOtHours ?? 0,
     nightOtHours: ts?.nightOtHours ?? 0,
     restDayOtHours: ts?.restDayOtHours ?? 0,
@@ -140,9 +154,14 @@ function computeDraftPayroll(emp: PayrollPreparationEmployee, draft: RowDraft) {
     ? emp.existingRecord.loanDeduction ?? 0
     : emp.scheduledLoanDeduction;
 
+  const totalAllowances =
+    Math.round((draft.transportAllowance + draft.otherAllowances) * 100) / 100;
+
   const calc = calculateUnifiedEthiopianPayroll({
     basicSalary: draft.basicSalary,
-    allowances: draft.allowances,
+    allowances: totalAllowances,
+    transportAllowance: draft.transportAllowance,
+    otherAllowances: draft.otherAllowances,
     overtimePay,
     bonusAmount: draft.bonusAmount,
     absenceDeduction,
@@ -225,7 +244,12 @@ export function MultiEmployeePreparationPanel({
 
   // Bulk Adjustment Bar States
   const [bulkField, setBulkField] = useState<
-    "allowances" | "bonusAmount" | "dayOtHours" | "absenceDays" | "otherDeductions"
+    | "transportAllowance"
+    | "otherAllowances"
+    | "bonusAmount"
+    | "dayOtHours"
+    | "absenceDays"
+    | "otherDeductions"
   >("bonusAmount");
   const [bulkValue, setBulkValue] = useState<string>("");
 
@@ -411,7 +435,9 @@ export function MultiEmployeePreparationPanel({
       .map(({ emp, draft, computed }) => ({
         employeeId: emp.employeeId,
         basicSalary: draft.basicSalary,
-        allowances: draft.allowances,
+        allowances: Math.round((draft.transportAllowance + draft.otherAllowances) * 100) / 100,
+        transportAllowance: draft.transportAllowance,
+        otherAllowances: draft.otherAllowances,
         overtimeHours: computed.totalOtHours,
         overtimePay: computed.overtimePay,
         dayOtHours: draft.dayOtHours,
@@ -494,7 +520,9 @@ export function MultiEmployeePreparationPanel({
         if (selectedIds.has(emp.employeeId)) acc.selectedCount += 1;
         if (computed.issues.length > 0) acc.issueCount += 1;
         acc.basic += draft.basicSalary;
-        acc.allowances += draft.allowances;
+        acc.transportAllow += draft.transportAllowance;
+        acc.otherAllow += draft.otherAllowances;
+        acc.allowances += draft.transportAllowance + draft.otherAllowances;
         acc.overtimePay += computed.overtimePay;
         acc.bonus += draft.bonusAmount;
         acc.absenceDeduction += computed.absenceDeduction;
@@ -513,6 +541,8 @@ export function MultiEmployeePreparationPanel({
         selectedCount: 0,
         issueCount: 0,
         basic: 0,
+        transportAllow: 0,
+        otherAllow: 0,
         allowances: 0,
         overtimePay: 0,
         bonus: 0,
@@ -544,7 +574,8 @@ export function MultiEmployeePreparationPanel({
       { header: "Emp Status", key: "empStatus", width: 12 },
       { header: "Payroll Status", key: "payStatus", width: 14 },
       { header: "Basic Salary", key: "basic", width: 15 },
-      { header: "Allowances", key: "allowances", width: 14 },
+      { header: "Transport Allow. (Non-Taxable)", key: "transportAllow", width: 22 },
+      { header: "Prof. / Other Allow. (Taxable)", key: "otherAllow", width: 22 },
       { header: "OT Hours", key: "otHours", width: 11 },
       { header: "Overtime Pay", key: "otPay", width: 14 },
       { header: "Bonuses", key: "bonus", width: 13 },
@@ -575,7 +606,8 @@ export function MultiEmployeePreparationPanel({
         empStatus: emp.employmentStatus,
         payStatus: prepStatus,
         basic: draft.basicSalary,
-        allowances: draft.allowances,
+        transportAllow: draft.transportAllowance,
+        otherAllow: draft.otherAllowances,
         otHours: computed.totalOtHours,
         otPay: computed.overtimePay,
         bonus: draft.bonusAmount,
@@ -602,7 +634,8 @@ export function MultiEmployeePreparationPanel({
       empStatus: "",
       payStatus: "",
       basic: totals.basic,
-      allowances: totals.allowances,
+      transportAllow: totals.transportAllow,
+      otherAllow: totals.otherAllow,
       otHours: "",
       otPay: totals.overtimePay,
       bonus: totals.bonus,
@@ -668,7 +701,8 @@ export function MultiEmployeePreparationPanel({
           "Location",
           "Department",
           "Basic",
-          "Allow.",
+          "Transport (Non-Tax)",
+          "Prof/Other (Tax)",
           "OT Pay",
           "Bonus",
           "Gross",
@@ -685,7 +719,8 @@ export function MultiEmployeePreparationPanel({
         emp.location,
         emp.department,
         formatEtb(draft.basicSalary),
-        formatEtb(draft.allowances),
+        formatEtb(draft.transportAllowance),
+        formatEtb(draft.otherAllowances),
         formatEtb(computed.overtimePay),
         formatEtb(draft.bonusAmount),
         formatEtb(computed.calc.grossEarnings),
@@ -704,7 +739,8 @@ export function MultiEmployeePreparationPanel({
           "",
           "",
           formatEtb(totals.basic),
-          formatEtb(totals.allowances),
+          formatEtb(totals.transportAllow),
+          formatEtb(totals.otherAllow),
           formatEtb(totals.overtimePay),
           formatEtb(totals.bonus),
           formatEtb(totals.gross),
@@ -998,8 +1034,9 @@ export function MultiEmployeePreparationPanel({
               onChange={(e) => setBulkField(e.target.value as any)}
               className="text-xs bg-transparent px-2 py-1 font-semibold text-gray-700 dark:text-gray-200 focus:outline-none"
             >
-              <option value="bonusAmount">Bonus (ETB)</option>
-              <option value="allowances">Allowances (ETB)</option>
+              <option value="bonusAmount">Bonus (ETB - Taxable)</option>
+              <option value="transportAllowance">Transport Allow. (Non-Taxable)</option>
+              <option value="otherAllowances">Prof. / Other Allow. (Taxable)</option>
               <option value="dayOtHours">Day OT (1.25x hrs)</option>
               <option value="absenceDays">Absent Days</option>
               <option value="otherDeductions">Other Ded. (ETB)</option>
@@ -1076,7 +1113,14 @@ export function MultiEmployeePreparationPanel({
                 </th>
                 <th className="py-3 px-3 min-w-[175px]">Employee / Branch / Role</th>
                 <th className="py-3 px-2 text-right min-w-[95px]">Basic Salary</th>
-                <th className="py-3 px-2 text-right min-w-[90px]">Allowances</th>
+                <th className="py-3 px-2 text-right min-w-[100px] text-emerald-700">
+                  Transport Allow.
+                  <span className="block text-[8px] font-semibold normal-case text-emerald-600">Non-Taxable</span>
+                </th>
+                <th className="py-3 px-2 text-right min-w-[105px]">
+                  Prof. / Other Allow.
+                  <span className="block text-[8px] font-semibold normal-case text-blue-600">Taxable</span>
+                </th>
                 <th className="py-3 px-2 text-right min-w-[115px]">Overtime (OT)</th>
                 <th className="py-3 px-2 text-right min-w-[85px]">Bonuses</th>
                 <th className="py-3 px-2 text-right min-w-[105px]">Absenteeism</th>
@@ -1090,7 +1134,7 @@ export function MultiEmployeePreparationPanel({
             <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
               {enrichedRows.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="py-10 text-center text-gray-400 italic">
+                  <td colSpan={13} className="py-10 text-center text-gray-400 italic">
                     No employees matched the current search or filter criteria.
                   </td>
                 </tr>
@@ -1153,13 +1197,30 @@ export function MultiEmployeePreparationPanel({
                           min="0"
                           step="50"
                           disabled={locked}
-                          value={draft.allowances}
+                          value={draft.transportAllowance}
                           onChange={(e) =>
                             updateDraft(emp.employeeId, {
-                              allowances: Math.max(0, parseFloat(e.target.value) || 0),
+                              transportAllowance: Math.max(0, parseFloat(e.target.value) || 0),
+                            })
+                          }
+                          className="w-20 px-1.5 py-1 text-right font-mono border border-emerald-200 dark:border-emerald-800 rounded bg-emerald-50/40 dark:bg-emerald-950/20 disabled:opacity-50"
+                          title="Transport Allowance (Non-Taxable)"
+                        />
+                      </td>
+                      <td className="py-2.5 px-2 text-right">
+                        <input
+                          type="number"
+                          min="0"
+                          step="50"
+                          disabled={locked}
+                          value={draft.otherAllowances}
+                          onChange={(e) =>
+                            updateDraft(emp.employeeId, {
+                              otherAllowances: Math.max(0, parseFloat(e.target.value) || 0),
                             })
                           }
                           className="w-20 px-1.5 py-1 text-right font-mono border border-gray-200 dark:border-slate-700 rounded bg-white dark:bg-slate-800 disabled:opacity-50"
+                          title="Professional / Responsibility / Site / Other Allowance (Taxable)"
                         />
                       </td>
                       <td className="py-2.5 px-2 text-right">
