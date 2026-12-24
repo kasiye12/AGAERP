@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowLeft, Wrench, Truck, Car, ShieldCheck, FileText, Download } from "lucide-react";
 import { PrintButton } from "@/components/common/PrintButton";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { getCompanySettings } from "@/lib/companySettings";
 
@@ -92,7 +93,12 @@ export default async function OfficialOF030ReportPage() {
             </div>
             <div className="p-2">
               <span className="text-[10px] text-slate-600 font-bold uppercase block">Report Date:</span>
-              <span className="font-mono font-bold text-xs text-black">29/8/2018</span>
+              <span className="font-mono font-bold text-xs text-black block">
+                {formatEthiopianDate(new Date(), "short")}
+              </span>
+              <span className="font-mono text-[10px] text-slate-600">
+                {formatDeterministicDate(new Date())} (G.C.)
+              </span>
             </div>
           </div>
         </div>

@@ -374,8 +374,8 @@ export default function EquipmentReportsClientView({ initialData }: Props) {
                   </span>
                 </div>
                 <h1 className="text-xl lg:text-2xl font-black tracking-tight text-white flex items-center gap-2">
-                  ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች
-                  <span className="text-blue-300 text-sm font-normal">| TNT CONSTRUCTION & TRADING</span>
+                  {settings.companyNameAm || "ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች"}
+                  <span className="text-blue-300 text-sm font-normal">| {settings.companyNameEn || "TNT CONSTRUCTION & TRADING"}</span>
                 </h1>
                 <p className="text-xs text-blue-100/90 mt-0.5 font-medium">
                   Equipment Maintenance & Administration Division (EAMD) — Command & Comprehensive Reporting Center
@@ -1330,15 +1330,23 @@ export default function EquipmentReportsClientView({ initialData }: Props) {
                   </div>
                   <div className="p-3 bg-blue-50/60 dark:bg-blue-950/30 rounded-xl border border-blue-200/60">
                     <span className="text-[10px] uppercase font-bold text-blue-700 block">Average Burn Rate</span>
-                    <span className="text-xl font-black text-blue-950 dark:text-blue-100">18.4 L/Hr</span>
+                    <span className="text-xl font-black text-blue-950 dark:text-blue-100">
+                      {metrics.totalWorkingHours > 0
+                        ? `${(metrics.totalFuelLiters / metrics.totalWorkingHours).toFixed(2)} L/Hr`
+                        : "0.00 L/Hr"}
+                    </span>
                   </div>
                   <div className="p-3 bg-emerald-50/60 dark:bg-emerald-950/30 rounded-xl border border-emerald-200/60">
-                    <span className="text-[10px] uppercase font-bold text-emerald-700 block">Engine Oil 15W-40</span>
-                    <span className="text-xl font-black text-emerald-950 dark:text-emerald-100">1,240 L</span>
+                    <span className="text-[10px] uppercase font-bold text-emerald-700 block">Logged Shift Hours</span>
+                    <span className="text-xl font-black text-emerald-950 dark:text-emerald-100">
+                      {metrics.totalWorkingHours.toLocaleString(undefined, { maximumFractionDigits: 1 })} Hrs
+                    </span>
                   </div>
                   <div className="p-3 bg-purple-50/60 dark:bg-purple-950/30 rounded-xl border border-purple-200/60">
-                    <span className="text-[10px] uppercase font-bold text-purple-700 block">Hydraulic ISO 68</span>
-                    <span className="text-xl font-black text-purple-950 dark:text-purple-100">890 L</span>
+                    <span className="text-[10px] uppercase font-bold text-purple-700 block">Maintenance Parts &amp; Lube</span>
+                    <span className="text-xl font-black text-purple-950 dark:text-purple-100">
+                      {metrics.totalPartsCost.toLocaleString()} ETB
+                    </span>
                   </div>
                 </div>
               </div>
@@ -1891,6 +1899,13 @@ export default function EquipmentReportsClientView({ initialData }: Props) {
                     Progressive advance amortization, dry-lease fuel deductions, and maintenance chargebacks
                   </p>
                 </div>
+                <Link
+                  href="/equipment/machinery-ops"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold text-white shadow-xs"
+                >
+                  <Clock className="w-3.5 h-3.5" />
+                  Open Machinery Op-Mgt &amp; Lessor Advances
+                </Link>
               </div>
 
               <div className="overflow-x-auto">

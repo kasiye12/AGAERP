@@ -1,9 +1,11 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Wrench,
+  Trash2,
   Clock,
   CheckCircle2,
   AlertTriangle,
@@ -52,7 +54,13 @@ import {
   CreatePMScheduleEntryButton,
 } from "./EAMDModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
-import { parsePartsList, formatPartsListSummary } from "@/lib/cannibalizationUtils";
+import { parsePartsList, formatPartsListSummary, computeTotalEstPrice } from "@/lib/cannibalizationUtils";
+import {
+  updateMaintenanceRequisitionStatus,
+  deleteMaintenanceRequisition,
+  updateExternalRepairOrderStatus,
+  deleteExternalRepairOrder,
+} from "./eamd-actions";
 import { JobCardModal, JobCardData } from "@/components/common/JobCardModal";
 import { ApprovalStatusBadge } from "@/components/common/ApprovalStatusBadge";
 import { useCompanySettings } from "@/components/common/useCompanySettings";
@@ -321,6 +329,8 @@ export default function MaintenanceClientView({
   cannibalizationRecords = [],
 }: MaintenanceClientViewProps) {
   const settings = useCompanySettings();
+  const router = useRouter();
+  const [isMutating, startMutation] = useTransition();
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [serviceTypeFilter, setServiceTypeFilter] = useState("ALL");
@@ -2280,13 +2290,18 @@ export default function MaintenanceClientView({
                     <th className="py-3 px-3">Plate / Code</th>
                     <th className="py-3 px-3">Odometer / SMU</th>
                     <th className="py-3 px-3">Required Maintenance</th>
+                    <th className="py-3 px-3">Spare Parts Replaced</th>
                     <th className="py-3 px-3">Driver / Operator</th>
                     <th className="py-3 px-3">Approved By</th>
                     <th className="py-3 px-3 text-center">Status</th>
+                    <th className="py-3 px-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
-                  {maintenanceReqs.map((req) => (
+                  {maintenanceReqs.map((req) => {
+                    const parsedReqParts = parsePartsList(req.sparePartsReplaced);
+                    const reqPartsCost = computeTotalEstPrice(parsedReqParts);
+                    return (
                     <tr key={req.id} className="hover:bg-gray-50 dark:hover:bg-slate-800/50 transition">
                       <td className="py-3 px-3 font-mono font-bold text-indigo-600 dark:text-indigo-400 uppercase">
                         {req.workOrderNo}
@@ -2303,8 +2318,38 @@ export default function MaintenanceClientView({
                       <td className="py-3 px-3 font-mono font-medium">
                         {req.meterReading ? `${req.meterReading} hrs/km` : "—"}
                       </td>
-                      <td className="py-3 px-3 font-medium text-gray-800 dark:text-gray-200 max-w-sm truncate">
+                      <td className="py-3 px-3 font-medium text-gray-800 dark:text-gray-200 max-w-xs truncate" title={req.requiredMaintenance}>
                         {req.requiredMaintenance}
+                      </td>
+                      <td className="py-3 px-3 max-w-xs">
+                        {parsedReqParts.length > 0 ? (
+                          <div className="space-y-0.5">
+                            {parsedReqParts.slice(0, 2).map((pt, i) => (
+                              <div key={i} className="text-[11px] font-medium text-gray-800 dark:text-gray-200">
+                                {pt.description}{" "}
+                                <span className="text-gray-500 font-mono">
+                                  ({pt.qty} {pt.unit || "PCS"})
+                                </span>
+                              </div>
+                            ))}
+                            {parsedReqParts.length > 2 && (
+                              <div className="text-[10px] text-indigo-600 font-semibold">
+                                +{parsedReqParts.length - 2} more parts
+                              </div>
+                            )}
+                            {reqPartsCost > 0 && (
+                              <div className="text-[10px] font-mono font-bold text-emerald-600">
+                                Total: ETB {reqPartsCost.toLocaleString()}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-gray-500">
+                            {req.sparePartsReplaced && !req.sparePartsReplaced.trim().startsWith("[")
+                              ? req.sparePartsReplaced
+                              : "Pending parts"}
+                          </span>
+                        )}
                       </td>
                       <td className="py-3 px-3 text-gray-700 dark:text-gray-300">
                         {req.driverOrOperatorName || "—"}
@@ -2313,12 +2358,51 @@ export default function MaintenanceClientView({
                         {req.approvedByName || "Resident Engineer"}
                       </td>
                       <td className="py-3 px-3 text-center">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-400 dark:border-indigo-900">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
+                          req.status === "COMPLETED"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400"
+                            : "bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-400"
+                        }`}>
                           {req.status}
                         </span>
                       </td>
+                      <td className="py-3 px-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          {req.status !== "COMPLETED" && (
+                            <button
+                              type="button"
+                              disabled={isMutating}
+                              onClick={() =>
+                                startMutation(async () => {
+                                  await updateMaintenanceRequisitionStatus({ id: req.id, status: "COMPLETED" });
+                                  router.refresh();
+                                })
+                              }
+                              className="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold"
+                            >
+                              Complete
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={isMutating}
+                            onClick={() => {
+                              if (!confirm(`Delete Work Order ${req.workOrderNo}?`)) return;
+                              startMutation(async () => {
+                                await deleteMaintenanceRequisition(req.id);
+                                router.refresh();
+                              });
+                            }}
+                            className="p-1 rounded hover:bg-red-50 text-red-600"
+                            title="Delete Requisition"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -2373,6 +2457,7 @@ export default function MaintenanceClientView({
                     <th className="py-3 px-3 text-right">Est. Cost</th>
                     <th className="py-3 px-3">Approvals</th>
                     <th className="py-3 px-3 text-center">Status</th>
+                    <th className="py-3 px-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
@@ -2407,6 +2492,40 @@ export default function MaintenanceClientView({
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-purple-50 text-purple-700 border border-purple-200 dark:bg-purple-950/40 dark:text-purple-400 dark:border-purple-900">
                           {ord.status}
                         </span>
+                      </td>
+                      <td className="py-3 px-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          {ord.status !== "COMPLETED" && (
+                            <button
+                              type="button"
+                              disabled={isMutating}
+                              onClick={() =>
+                                startMutation(async () => {
+                                  await updateExternalRepairOrderStatus({ id: ord.id, status: "COMPLETED" });
+                                  router.refresh();
+                                })
+                              }
+                              className="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold"
+                            >
+                              Complete
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={isMutating}
+                            onClick={() => {
+                              if (!confirm(`Delete External Repair Order ${ord.orderNo}?`)) return;
+                              startMutation(async () => {
+                                await deleteExternalRepairOrder(ord.id);
+                                router.refresh();
+                              });
+                            }}
+                            className="p-1 rounded hover:bg-red-50 text-red-600"
+                            title="Delete External Repair Order"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}

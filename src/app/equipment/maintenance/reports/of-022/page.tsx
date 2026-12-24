@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowLeft, ExternalLink, ShieldCheck, FileText, CheckCircle2 } from "lucide-react";
 import { PrintButton } from "@/components/common/PrintButton";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import { resolveValidEthiopianDate } from "@/lib/cannibalizationUtils";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { getCompanySettings } from "@/lib/companySettings";
 
@@ -132,9 +133,11 @@ export default async function OfficialOF022ReportPage() {
                 </span>
               </div>
               <div className="text-right text-[11px] font-mono">
-                <div>Date: {formatDeterministicDate(ord.orderDate)}</div>
-                {ord.orderDateEth && (
-                  <div className="text-slate-600">ቀን: {ord.orderDateEth} ዓ.ም</div>
+                <div>Date: {formatDeterministicDate(ord.orderDate)} (G.C.)</div>
+                {resolveValidEthiopianDate(ord.orderDateEth, ord.orderDate) && (
+                  <div className="text-slate-700 font-semibold">
+                    ቀን: {resolveValidEthiopianDate(ord.orderDateEth, ord.orderDate)}
+                  </div>
                 )}
               </div>
             </div>

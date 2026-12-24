@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowLeft, Wrench, ShieldCheck, FileText, CheckCircle2, AlertTriangle } from "lucide-react";
 import { PrintButton } from "@/components/common/PrintButton";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import { parsePartsList, computeTotalEstPrice, resolveValidEthiopianDate } from "@/lib/cannibalizationUtils";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { getCompanySettings } from "@/lib/companySettings";
 
@@ -24,6 +25,12 @@ export default async function OfficialOF018ReportPage() {
 
   return (
     <div className="min-h-screen bg-slate-100 dark:bg-slate-900 text-slate-900 dark:text-slate-100 p-4 sm:p-6 print:p-0 print:bg-white print:text-black">
+      <style>{`
+        @media print {
+          @page { size: A4 portrait; margin: 10mm; }
+          .work-order-card { break-inside: avoid; page-break-inside: avoid; }
+        }
+      `}</style>
       {/* Top Navigation / Actions */}
       <div className="max-w-6xl mx-auto mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Link
@@ -114,10 +121,17 @@ export default async function OfficialOF018ReportPage() {
         </div>
 
         {/* Individual Printable Work Order Tickets */}
-        {requisitions.map((req, idx) => (
+        {requisitions.map((req) => {
+          const parsedParts = parsePartsList(req.sparePartsReplaced);
+          const totalPartsCost = computeTotalEstPrice(parsedParts);
+          const reqEthDate = resolveValidEthiopianDate(req.requisitionDateEth, req.requisitionDate);
+          const inEthDate = req.dateIn ? resolveValidEthiopianDate(null, req.dateIn) : "";
+          const outEthDate = req.dateOut ? resolveValidEthiopianDate(null, req.dateOut) : "";
+
+          return (
           <div
             key={req.id}
-            className="border-2 border-black p-5 rounded bg-white text-xs space-y-4 break-inside-avoid shadow-xs print:shadow-none"
+            className="work-order-card border-2 border-black p-5 rounded bg-white text-xs space-y-4 break-inside-avoid shadow-xs print:shadow-none"
           >
             {/* Header Ribbon */}
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center pb-2 border-b-2 border-black gap-2">
@@ -130,9 +144,9 @@ export default async function OfficialOF018ReportPage() {
                 </span>
               </div>
               <div className="text-right text-[11px] font-mono">
-                <div>Date: {formatDeterministicDate(req.requisitionDate)}</div>
-                {req.requisitionDateEth && (
-                  <div className="text-slate-600">ቀን: {req.requisitionDateEth} ዓ.ም</div>
+                <div>Date: {formatDeterministicDate(req.requisitionDate)} (G.C.)</div>
+                {reqEthDate && (
+                  <div className="text-slate-700 font-semibold">ቀን: {reqEthDate}</div>
                 )}
               </div>
             </div>
@@ -183,9 +197,61 @@ export default async function OfficialOF018ReportPage() {
                 <span className="text-[10px] font-bold text-slate-700 block uppercase mb-1">
                   የተቀየሩ መለዋወጫዎች / Spare Parts Replaced:
                 </span>
-                <p className="text-xs font-mono text-slate-900">
-                  {req.sparePartsReplaced || "Pending store requisition / proforma issuance."}
-                </p>
+                {parsedParts.length > 0 ? (
+                  <div className="border border-black/50 bg-white">
+                    <table className="w-full text-[11px] border-collapse">
+                      <thead>
+                        <tr className="bg-slate-100 border-b border-black/40 text-[10px]">
+                          <th className="p-1 text-left">Spare Part / Item</th>
+                          <th className="p-1 text-center">Qty</th>
+                          <th className="p-1 text-right">Unit Price</th>
+                          <th className="p-1 text-right">Total (ETB)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-black/20">
+                        {parsedParts.map((pt, pIdx) => {
+                          const unitP = Number(pt.estPrice ?? pt.unitPrice ?? 0);
+                          const lineT = unitP * (pt.qty || 1);
+                          return (
+                            <tr key={pIdx}>
+                              <td className="p-1 font-semibold text-black">
+                                {pt.description}
+                                {pt.partNumber ? ` [${pt.partNumber}]` : ""}
+                              </td>
+                              <td className="p-1 text-center font-mono">
+                                {pt.qty} {pt.unit || "PCS"}
+                              </td>
+                              <td className="p-1 text-right font-mono">
+                                {unitP > 0 ? unitP.toLocaleString("en-US", { minimumFractionDigits: 2 }) : "—"}
+                              </td>
+                              <td className="p-1 text-right font-mono font-bold">
+                                {lineT > 0 ? lineT.toLocaleString("en-US", { minimumFractionDigits: 2 }) : "—"}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                      {totalPartsCost > 0 && (
+                        <tfoot>
+                          <tr className="bg-slate-100 border-t border-black/50 font-bold">
+                            <td colSpan={3} className="p-1 text-right uppercase text-[10px]">
+                              Total Parts Replaced Cost:
+                            </td>
+                            <td className="p-1 text-right font-mono text-indigo-950">
+                              {totalPartsCost.toLocaleString("en-US", { minimumFractionDigits: 2 })} ETB
+                            </td>
+                          </tr>
+                        </tfoot>
+                      )}
+                    </table>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-900">
+                    {req.sparePartsReplaced && !req.sparePartsReplaced.trim().startsWith("[")
+                      ? req.sparePartsReplaced
+                      : "Pending store requisition / proforma issuance."}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -193,11 +259,13 @@ export default async function OfficialOF018ReportPage() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 border border-black p-2 bg-slate-50 text-[11px]">
               <div>
                 <span className="text-[9px] font-bold text-slate-600 block uppercase">ለጥገና የገባበት ቀንና ሠዓት / In:</span>
-                <span className="font-mono">{req.dateIn ? formatDeterministicDate(req.dateIn) : "—"}</span>
+                <span className="font-mono block">{req.dateIn ? formatDeterministicDate(req.dateIn) : "—"}</span>
+                {inEthDate && <span className="text-[10px] text-slate-600">{inEthDate}</span>}
               </div>
               <div>
                 <span className="text-[9px] font-bold text-slate-600 block uppercase">ከጥገና የወጣበት ቀንና ሠዓት / Out:</span>
-                <span className="font-mono">{req.dateOut ? formatDeterministicDate(req.dateOut) : "—"}</span>
+                <span className="font-mono block">{req.dateOut ? formatDeterministicDate(req.dateOut) : "—"}</span>
+                {outEthDate && <span className="text-[10px] text-slate-600">{outEthDate}</span>}
               </div>
               <div>
                 <span className="text-[9px] font-bold text-slate-600 block uppercase">የጠጋነው ባለሙያ / Mechanic:</span>
@@ -245,7 +313,8 @@ export default async function OfficialOF018ReportPage() {
               </div>
             </div>
           </div>
-        ))}
+          );
+        })}
 
         {/* Footer Audit Notice */}
         <div className="border-t border-black/40 pt-3 flex flex-col sm:flex-row justify-between items-center text-[10px] text-slate-600">

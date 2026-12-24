@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireModulePermission } from "@/lib/permissions";
+import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import {
   validateFormData,
   CreateBreakdownReportSchema,
@@ -249,7 +250,7 @@ export async function logSparePartExpense(formData: FormData): Promise<{ success
         totalCostWithVat: calculatedTotal,
         supplier: supplier.trim(),
         expenseDate,
-        expenseDateEth: expenseDate.toLocaleDateString("en-GB"),
+        expenseDateEth: formatEthiopianDate(expenseDate, "short"),
         equipmentId: linkedEquipmentId,
       },
     });
@@ -337,7 +338,7 @@ export async function createMaintenanceRequisition(formData: FormData): Promise<
         issueNo: 1,
         workOrderNo,
         requisitionDate: new Date(),
-        requisitionDateEth: new Date().toLocaleDateString("en-GB"),
+        requisitionDateEth: formatEthiopianDate(new Date(), "short"),
         recipient,
         equipmentType,
         plateOrCode: plateOrCode.trim(),
@@ -432,7 +433,7 @@ export async function createExternalRepairOrder(formData: FormData): Promise<{ s
         issueNo: 1,
         orderNo,
         orderDate: new Date(),
-        orderDateEth: new Date().toLocaleDateString("en-GB"),
+        orderDateEth: formatEthiopianDate(new Date(), "short"),
         recipient,
         makeAndModel,
         engineNo,
@@ -620,7 +621,7 @@ export async function createCannibalizationRequest(formData: FormData): Promise<
         issueNo: 1,
         requestNo,
         requestDate,
-        requestDateEth: requestDate.toLocaleDateString("en-GB"),
+        requestDateEth: formatEthiopianDate(requestDate, "short"),
         fromEquipmentType,
         fromEquipmentMake,
         fromModel,
@@ -756,5 +757,128 @@ export async function createPMScheduleEntry(formData: FormData): Promise<{ succe
   } catch (error: any) {
     console.error("Error creating PM schedule entry:", error);
     return { success: false, message: error.message || "Failed to create PM schedule entry." };
+  }
+}
+
+/**
+ * OF/AGA/EAMD/018: Update Maintenance Requisition status, performed work, or spare parts
+ */
+export async function updateMaintenanceRequisitionStatus(params: {
+  id: string;
+  status: string;
+  maintenancePerformed?: string;
+  sparePartsReplaced?: string;
+  mechanicName?: string;
+  handoverToName?: string;
+}): Promise<{ success: boolean; message?: string }> {
+  try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "UPDATE", "EQP_WORKSHOP_MAINTENANCE");
+    if (!perm.allowed) return { success: false, message: perm.message };
+
+    const existing = await prisma.maintenanceRequisition.findUnique({ where: { id: params.id } });
+    if (!existing) return { success: false, message: "Maintenance requisition not found." };
+
+    const isCompleted = params.status === "COMPLETED";
+    await prisma.$transaction(async (tx) => {
+      await tx.maintenanceRequisition.update({
+        where: { id: params.id },
+        data: {
+          status: params.status,
+          ...(params.maintenancePerformed !== undefined && { maintenancePerformed: params.maintenancePerformed }),
+          ...(params.sparePartsReplaced !== undefined && { sparePartsReplaced: params.sparePartsReplaced }),
+          ...(params.mechanicName !== undefined && { mechanicName: params.mechanicName }),
+          ...(params.handoverToName !== undefined && { handoverToName: params.handoverToName }),
+          dateOut: isCompleted && !existing.dateOut ? new Date() : existing.dateOut,
+        },
+      });
+      if (isCompleted && existing.equipmentId) {
+        await tx.equipment.update({
+          where: { id: existing.equipmentId },
+          data: { status: "AVAILABLE" },
+        });
+      }
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        userId: perm.userId || null,
+        action: "UPDATE_MAINTENANCE_REQUISITION",
+        entity: "MaintenanceRequisition",
+        entityId: params.id,
+        changes: { workOrderNo: existing.workOrderNo, status: params.status },
+      },
+    });
+
+    revalidatePath("/equipment/maintenance");
+    revalidatePath("/equipment/maintenance/reports/of-018");
+    revalidatePath("/equipment");
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to update requisition." };
+  }
+}
+
+export async function deleteMaintenanceRequisition(id: string): Promise<{ success: boolean; message?: string }> {
+  try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "DELETE", "EQP_WORKSHOP_MAINTENANCE");
+    if (!perm.allowed) return { success: false, message: perm.message };
+
+    await prisma.maintenanceRequisition.delete({ where: { id } });
+    revalidatePath("/equipment/maintenance");
+    revalidatePath("/equipment/maintenance/reports/of-018");
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to delete requisition." };
+  }
+}
+
+export async function updateExternalRepairOrderStatus(params: {
+  id: string;
+  status: string;
+  actualCost?: number;
+}): Promise<{ success: boolean; message?: string }> {
+  try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "UPDATE", "EQP_WORKSHOP_MAINTENANCE");
+    if (!perm.allowed) return { success: false, message: perm.message };
+
+    const existing = await prisma.externalRepairOrder.findUnique({ where: { id: params.id } });
+    if (!existing) return { success: false, message: "External repair order not found." };
+
+    await prisma.$transaction(async (tx) => {
+      await tx.externalRepairOrder.update({
+        where: { id: params.id },
+        data: {
+          status: params.status,
+          ...(params.actualCost !== undefined && { actualCost: params.actualCost }),
+        },
+      });
+      if (params.status === "COMPLETED" && existing.equipmentId) {
+        await tx.equipment.update({
+          where: { id: existing.equipmentId },
+          data: { status: "AVAILABLE" },
+        });
+      }
+    });
+
+    revalidatePath("/equipment/maintenance");
+    revalidatePath("/equipment/maintenance/reports/of-022");
+    revalidatePath("/equipment");
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to update external repair order." };
+  }
+}
+
+export async function deleteExternalRepairOrder(id: string): Promise<{ success: boolean; message?: string }> {
+  try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "DELETE", "EQP_WORKSHOP_MAINTENANCE");
+    if (!perm.allowed) return { success: false, message: perm.message };
+
+    await prisma.externalRepairOrder.delete({ where: { id } });
+    revalidatePath("/equipment/maintenance");
+    revalidatePath("/equipment/maintenance/reports/of-022");
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to delete external repair order." };
   }
 }

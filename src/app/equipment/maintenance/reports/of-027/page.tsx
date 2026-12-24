@@ -7,7 +7,7 @@ import { ApprovalStatusBadge } from "@/components/common/ApprovalStatusBadge";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { getCompanySettings } from "@/lib/companySettings";
-import { parsePartsList, computeTotalPartsQty, computeTotalEstPrice } from "@/lib/cannibalizationUtils";
+import { parsePartsList, computeTotalPartsQty, computeTotalEstPrice, resolveValidEthiopianDate } from "@/lib/cannibalizationUtils";
 
 export const dynamic = "force-dynamic";
 
@@ -137,9 +137,11 @@ export default async function OfficialOF027ReportPage() {
                 />
               </div>
               <div className="text-right text-[11px] font-mono">
-                <div>Date: {formatDeterministicDate(rec.requestDate)}</div>
-                {rec.requestDateEth && (
-                  <div className="text-slate-600">ቀን: {rec.requestDateEth} ዓ.ም</div>
+                <div>Date: {formatDeterministicDate(rec.requestDate)} (G.C.)</div>
+                {resolveValidEthiopianDate(rec.requestDateEth, rec.requestDate) && (
+                  <div className="text-slate-700 font-semibold">
+                    ቀን: {resolveValidEthiopianDate(rec.requestDateEth, rec.requestDate)}
+                  </div>
                 )}
               </div>
             </div>
@@ -302,8 +304,10 @@ export default async function OfficialOF027ReportPage() {
                   </table>
                 </div>
               ) : (
-                <div className="p-3 text-xs font-mono text-slate-600 italic">
-                  {rec.partsListJson || "No components specified."}
+                <div className="p-3 text-xs text-slate-600 italic">
+                  {rec.partsListJson && !rec.partsListJson.trim().startsWith("[")
+                    ? rec.partsListJson
+                    : "No components specified."}
                 </div>
               )}
             </div>
