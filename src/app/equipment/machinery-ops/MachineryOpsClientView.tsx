@@ -38,12 +38,14 @@ import {
 } from "@/lib/machineryOpsCalculations";
 import {
   upsertRentedMachineryAgreement,
+  deleteRentedMachineryAgreement,
   upsertMachineryTimeRegister,
   deleteMachineryTimeRegister,
   upsertLessorAdvancePayment,
   deleteLessorAdvancePayment,
   pullUtilizationAndAdvancesForPeriod,
   upsertMonthlyPaymentRequest,
+  postMonthlyPaymentToFinance,
   deleteMonthlyPaymentRequest,
 } from "./actions";
 import {
@@ -1885,15 +1887,65 @@ export default function MachineryOpsClientView({
             </div>
           </div>
 
-          <div className="flex justify-end pt-2">
-            <button
-              type="button"
-              disabled={isPending}
-              onClick={handleSaveAgreement}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow disabled:opacity-50"
-            >
-              <Save className="w-4 h-4" /> {isPending ? "Saving..." : "Save Rented Machinery Agreement"}
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+            <div className="flex items-center gap-2 text-slate-500">
+              {(() => {
+                const idx = agreements.findIndex((a) => a.id === agId);
+                return (
+                  <>
+                    <button
+                      type="button"
+                      disabled={idx <= 0}
+                      onClick={() => idx > 0 && loadAgreementIntoForm(agreements[idx - 1])}
+                      className="p-1.5 rounded border border-slate-300 dark:border-slate-700 disabled:opacity-40"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <span>
+                      Record <strong>{idx >= 0 ? idx + 1 : 0}</strong> of <strong>{agreements.length}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      disabled={idx < 0 || idx >= agreements.length - 1}
+                      onClick={() => idx >= 0 && idx < agreements.length - 1 && loadAgreementIntoForm(agreements[idx + 1])}
+                      className="p-1.5 rounded border border-slate-300 dark:border-slate-700 disabled:opacity-40"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </>
+                );
+              })()}
+            </div>
+            <div className="flex items-center gap-2">
+              {agId && (
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={() => {
+                    if (!confirm("Delete this rental agreement?")) return;
+                    startTransition(async () => {
+                      const res = await deleteRentedMachineryAgreement(agId);
+                      if (res.success) {
+                        notify("ok", "Agreement deleted.");
+                        resetNewAgreement();
+                        router.refresh();
+                      } else notify("err", res.message || "Delete failed.");
+                    });
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300 font-bold"
+                >
+                  <Trash2 className="w-4 h-4" /> Delete
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={handleSaveAgreement}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow disabled:opacity-50"
+              >
+                <Save className="w-4 h-4" /> {isPending ? "Saving..." : "Save Rented Machinery Agreement"}
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -2100,15 +2152,65 @@ export default function MachineryOpsClientView({
               </div>
             </div>
 
-            <div className="flex justify-end pt-2">
-              <button
-                type="button"
-                disabled={isPending}
-                onClick={handleSaveAdvance}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow disabled:opacity-50"
-              >
-                <Save className="w-4 h-4" /> Save Advance Payment
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+              <div className="flex items-center gap-2 text-slate-500">
+                {(() => {
+                  const idx = advances.findIndex((a) => a.id === advId);
+                  return (
+                    <>
+                      <button
+                        type="button"
+                        disabled={idx <= 0}
+                        onClick={() => idx > 0 && loadAdvanceIntoForm(advances[idx - 1])}
+                        className="p-1.5 rounded border border-slate-300 dark:border-slate-700 disabled:opacity-40"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
+                      <span>
+                        Record <strong>{idx >= 0 ? idx + 1 : 0}</strong> of <strong>{advances.length}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        disabled={idx < 0 || idx >= advances.length - 1}
+                        onClick={() => idx >= 0 && idx < advances.length - 1 && loadAdvanceIntoForm(advances[idx + 1])}
+                        className="p-1.5 rounded border border-slate-300 dark:border-slate-700 disabled:opacity-40"
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </>
+                  );
+                })()}
+              </div>
+              <div className="flex items-center gap-2">
+                {advId && (
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => {
+                      if (!confirm("Delete this Lessor Advance Payment?")) return;
+                      startTransition(async () => {
+                        const res = await deleteLessorAdvancePayment(advId);
+                        if (res.success) {
+                          notify("ok", "Advance Payment deleted.");
+                          resetNewAdvance();
+                          router.refresh();
+                        } else notify("err", res.message || "Delete failed.");
+                      });
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300 font-bold"
+                  >
+                    <Trash2 className="w-4 h-4" /> Delete
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={handleSaveAdvance}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow disabled:opacity-50"
+                >
+                  <Save className="w-4 h-4" /> Save Advance Payment
+                </button>
+              </div>
             </div>
           </div>
 
@@ -2490,8 +2592,8 @@ export default function MachineryOpsClientView({
               />
             </div>
 
-            <div className="flex justify-between items-center pt-2">
-              <div className="flex gap-3">
+            <div className="flex flex-wrap justify-between items-center gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+              <div className="flex flex-wrap items-center gap-3">
                 <select
                   value={payStatus}
                   onChange={(e) => setPayStatus(e.target.value)}
@@ -2512,14 +2614,58 @@ export default function MachineryOpsClientView({
                   <span className="font-semibold">Locked</span>
                 </label>
               </div>
-              <button
-                type="button"
-                disabled={isPending}
-                onClick={handleSavePayment}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow disabled:opacity-50"
-              >
-                <Save className="w-4 h-4" /> Save Payment Request
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {payId && (
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => {
+                      if (!confirm("Delete this Monthly Payment Request?")) return;
+                      startTransition(async () => {
+                        const res = await deleteMonthlyPaymentRequest(payId);
+                        if (res.success) {
+                          notify("ok", "Payment Request deleted.");
+                          resetNewPayment();
+                          router.refresh();
+                        } else notify("err", res.message || "Delete failed.");
+                      });
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300 font-bold"
+                  >
+                    <Trash2 className="w-4 h-4" /> Delete
+                  </button>
+                )}
+                {payId && !payCpvNo && !payVoid && (
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => {
+                      if (!confirm("Post this Monthly Payment Request to Finance Accounts Payable (creates a Payment Voucher & locks request)?")) return;
+                      startTransition(async () => {
+                        const res = await postMonthlyPaymentToFinance(payId);
+                        if (res.success && res.voucherNo) {
+                          setPayCpvNo(res.voucherNo);
+                          setPayStatus("POSTED");
+                          setPayLocked(true);
+                          notify("ok", `Posted to Finance Accounts Payable as CPV / Voucher ${res.voucherNo}.`);
+                          router.refresh();
+                        } else notify("err", res.message || "Posting failed.");
+                      });
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow disabled:opacity-50"
+                  >
+                    <CheckSquare className="w-4 h-4" /> Post to Finance (CPV)
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={handleSavePayment}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow disabled:opacity-50"
+                >
+                  <Save className="w-4 h-4" /> Save Payment Request
+                </button>
+              </div>
             </div>
           </div>
 

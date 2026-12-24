@@ -989,6 +989,139 @@ export async function transitionPaymentRequestStatus(
   }
 }
 
+export async function deleteRentedMachineryAgreement(id: string): Promise<{ success: boolean; message?: string }> {
+  try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "DELETE", "EQP_MANAGE_LEASES");
+    if (!perm.allowed) return { success: false, message: perm.message };
+
+    const ag = await prisma.equipmentRentalAgreement.findUnique({
+      where: { id },
+      include: { _count: { select: { paymentCertificates: true, monthlyPaymentRequests: true } } },
+    });
+    if (!ag) return { success: false, message: "Agreement not found." };
+    if (ag.isLocked) return { success: false, message: "Locked agreements cannot be deleted." };
+    if (ag._count.paymentCertificates > 0 || ag._count.monthlyPaymentRequests > 0) {
+      return { success: false, message: "Cannot delete agreement with existing payment certificates or requests. Mark Void instead." };
+    }
+
+    await prisma.equipmentRentalAgreement.delete({ where: { id } });
+    revalidateEquipmentPaths();
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to delete agreement." };
+  }
+}
+
+export async function postMonthlyPaymentToFinance(paymentId: string): Promise<{
+  success: boolean;
+  voucherNo?: string;
+  message?: string;
+}> {
+  try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "APPROVE", "EQP_CERTIFY_PAYMENT");
+    if (!perm.allowed) return { success: false, message: perm.message };
+
+    const req = await prisma.rentedMachineryPaymentRequest.findUnique({
+      where: { id: paymentId },
+      include: { agreement: true, project: true },
+    });
+    if (!req) return { success: false, message: "Monthly payment request not found." };
+    if (req.isVoid) return { success: false, message: "Voided payment requests cannot be posted to Finance." };
+    if (req.cpvNo && req.status === "POSTED") {
+      return { success: false, message: `Already posted to Finance with CPV/Voucher ${req.cpvNo}.` };
+    }
+
+    const now = new Date();
+    const yr = now.getFullYear();
+    const prefix = `PV-${yr}-`;
+    const lastPv = await prisma.paymentVoucher.findFirst({
+      where: { voucherNo: { startsWith: prefix } },
+      orderBy: { voucherNo: "desc" },
+      select: { voucherNo: true },
+    });
+    let seq = 1;
+    if (lastPv?.voucherNo) {
+      const parsed = parseInt(lastPv.voucherNo.split("-")[2], 10);
+      if (!isNaN(parsed)) seq = parsed + 1;
+    }
+    const voucherNo = `${prefix}${String(seq).padStart(4, "0")}`;
+    const voucherDateEth = toShortEthDate(now);
+
+    const grossAmount = Number(req.workExecutedTotal);
+    const vatRate = Number(req.taxRatePercent);
+    const vatAmount = Number(req.vatOrTotAmount);
+    const totalInvoiceAmount = Number(req.invoiceFromCustomer);
+    const whtRate = req.applyWht ? Number(req.whtRatePercent) : 0;
+    const whtAmount = Number(req.withholdingTax);
+    const advanceRecovery = Number(req.advanceTaken);
+    const otherDeductions = Number(req.issuedMaterialsCost) + Number(req.miscellaneousCosts);
+    const netPayable = Number(req.netPayment);
+
+    await prisma.$transaction(async (tx) => {
+      await tx.paymentVoucher.create({
+        data: {
+          voucherNo,
+          voucherDate: now,
+          voucherDateEth,
+          payeeType: "SUPPLIER",
+          payeeName: req.lessorName,
+          payeeNameAmharic: req.agreement?.ownerNameAmharic || null,
+          payeeTin: req.tinNo || null,
+          bankName: req.agreement?.bankName || "Commercial Bank of Ethiopia",
+          bankAccountNo: req.agreement?.bankAccount || null,
+          paymentMethod: "BANK_TRANSFER",
+          projectId: req.projectId || null,
+          invoiceRef: req.requestNo,
+          poNumber: req.contractNo || null,
+          description: `Monthly Rented Machinery Payment (${req.requestNo}) for ${req.equipType} Plate ${req.plateNo} [${req.dateFromEth} - ${req.dateToEth} E.C.]`,
+          category: "EQUIPMENT_RENTAL",
+          grossAmount,
+          vatRate,
+          vatAmount,
+          totalInvoiceAmount,
+          whtRate,
+          whtAmount,
+          advanceRecovery,
+          otherDeductions,
+          netPayable,
+          currency: "ETB",
+          status: "APPROVED",
+          preparedBy: req.checkedBy || perm.username || "Equipment Operations",
+          auditedBy: req.approvedBy || null,
+          approvedBy: req.authorizedBy || perm.username || "Equipment Director",
+          remarks: req.remark || null,
+        },
+      });
+
+      await tx.rentedMachineryPaymentRequest.update({
+        where: { id: req.id },
+        data: {
+          cpvNo: voucherNo,
+          status: "POSTED",
+          isLocked: true,
+        },
+      });
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        userId: perm.userId || null,
+        action: "POST_RENTED_PAYMENT_TO_FINANCE",
+        entity: "RentedMachineryPaymentRequest",
+        entityId: req.id,
+        changes: { requestNo: req.requestNo, voucherNo, netPayable },
+      },
+    });
+
+    revalidateEquipmentPaths();
+    revalidatePath("/finance/payables");
+    return { success: true, voucherNo };
+  } catch (error: any) {
+    console.error("postMonthlyPaymentToFinance error:", error);
+    return { success: false, message: error?.message || "Failed to post payment to Finance." };
+  }
+}
+
 export async function deleteMonthlyPaymentRequest(id: string): Promise<{ success: boolean; message?: string }> {
   try {
     const perm = await requireModulePermission(undefined, "EQUIPMENT", "DELETE", "EQP_CERTIFY_PAYMENT");
