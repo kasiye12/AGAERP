@@ -32,6 +32,7 @@ import {
   DeleteEquipmentButton,
   ViewEquipmentModal,
 } from "./EquipmentModals";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 
 export interface SerializedEquipment {
   id: string;
@@ -583,18 +584,18 @@ export default function EquipmentDirectoryClient({
           </div>
 
           <div className="sm:w-64">
-            <select
+            <SearchableSelect
+              options={[
+                { value: "ALL", label: `All Categories (${categories.length})` },
+                ...categories.map((c) => ({ value: c, label: c })),
+              ]}
               value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="w-full px-3 py-2 text-xs font-semibold rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
-            >
-              <option value="ALL">All Categories ({categories.length})</option>
-              {categories.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+              onChange={setCategoryFilter}
+              placeholder="Search category..."
+              size="sm"
+              allowCustom={false}
+              clearable={false}
+            />
           </div>
         </div>
       </div>

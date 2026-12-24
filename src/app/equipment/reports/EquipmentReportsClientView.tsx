@@ -50,6 +50,7 @@ import {
 } from "./actions";
 import { registerEquipment } from "@/app/equipment/actions";
 import { formatPartsListSummary } from "@/lib/cannibalizationUtils";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 import { useCompanySettings } from "@/components/common/useCompanySettings";
 import {
   buildStyledExcelXml,
@@ -189,9 +190,19 @@ export default function EquipmentReportsClientView({ initialData }: Props) {
     });
 
     const operatingTotal = totalWorkingHours + totalBreakdownHours;
-    const availabilityRate = operatingTotal > 0 ? (totalWorkingHours / operatingTotal) * 100 : 92.5;
+    const availabilityRate =
+      operatingTotal > 0
+        ? (totalWorkingHours / operatingTotal) * 100
+        : totalFleet > 0
+        ? ((totalFleet - maintenanceCount) / totalFleet) * 100
+        : 0;
     const utilizationTotal = totalWorkingHours + totalIdleHours + totalBreakdownHours;
-    const utilizationRate = utilizationTotal > 0 ? (totalWorkingHours / utilizationTotal) * 100 : 81.4;
+    const utilizationRate =
+      utilizationTotal > 0
+        ? (totalWorkingHours / utilizationTotal) * 100
+        : totalFleet > 0
+        ? (deployedCount / totalFleet) * 100
+        : 0;
 
     const totalAccidents = initialData.accidents.length;
     const openAccidents = initialData.accidents.filter((a) => a.status !== "RESOLVED" && a.status !== "CLOSED").length;
@@ -498,20 +509,25 @@ export default function EquipmentReportsClientView({ initialData }: Props) {
             </div>
 
             {/* Project Site Selector */}
-            <div className="flex items-center gap-1.5">
-              <Building className="w-4 h-4 text-slate-400" />
-              <select
-                value={selectedProject}
-                onChange={(e) => setSelectedProject(e.target.value)}
-                className="px-2.5 py-1.5 text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="ALL">All Project Sites & Central Yard</option>
-                {initialData.projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.code} - {p.name}
-                  </option>
-                ))}
-              </select>
+            <div className="flex items-center gap-1.5 min-w-56">
+              <Building className="w-4 h-4 text-slate-400 shrink-0" />
+              <div className="flex-1">
+                <SearchableSelect
+                  options={[
+                    { value: "ALL", label: "All Project Sites & Central Yard" },
+                    ...initialData.projects.map((p) => ({
+                      value: p.id,
+                      label: `${p.code} - ${p.name}`,
+                    })),
+                  ]}
+                  value={selectedProject}
+                  onChange={setSelectedProject}
+                  placeholder="Filter by Project..."
+                  size="sm"
+                  allowCustom={false}
+                  clearable={false}
+                />
+              </div>
             </div>
 
             {/* Search Input */}
@@ -854,19 +870,23 @@ export default function EquipmentReportsClientView({ initialData }: Props) {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">Select Machine:</span>
-                  <select
-                    value={selectedHistoryMachineId}
-                    onChange={(e) => setSelectedHistoryMachineId(e.target.value)}
-                    className="px-3 py-1.5 text-xs font-bold bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-blue-600 dark:text-blue-300 focus:ring-2 focus:ring-blue-500 font-mono"
-                  >
-                    {initialData.equipments.map((e) => (
-                      <option key={e.id} value={e.id}>
-                        {e.equipmentCode} — {e.name} ({e.plateNumber || "No Plate"})
-                      </option>
-                    ))}
-                  </select>
+                <div className="flex items-center gap-2 min-w-72">
+                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-400 shrink-0">Select Machine:</span>
+                  <div className="flex-1">
+                    <SearchableSelect
+                      options={initialData.equipments.map((e) => ({
+                        value: e.id,
+                        label: `${e.equipmentCode} — ${e.name}`,
+                        subLabel: e.plateNumber || "No Plate",
+                      }))}
+                      value={selectedHistoryMachineId}
+                      onChange={setSelectedHistoryMachineId}
+                      placeholder="Search machine code or plate..."
+                      size="sm"
+                      allowCustom={false}
+                      clearable={false}
+                    />
+                  </div>
                 </div>
               </div>
 

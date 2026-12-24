@@ -5,6 +5,7 @@ import { PrintButton } from "@/components/common/PrintButton";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { getCompanySettings } from "@/lib/companySettings";
 import { formatPartsListSummary } from "@/lib/cannibalizationUtils";
+import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +53,9 @@ export default async function EquipmentPrintDossierPage({ searchParams }: Props)
     selectedProjectData,
   ] = await Promise.all([
     prisma.equipment.findMany({
+      where: projectId
+        ? { deployments: { some: { projectId, status: "ACTIVE" } } }
+        : undefined,
       orderBy: { equipmentCode: "asc" },
       include: {
         deployments: {
@@ -78,7 +82,10 @@ export default async function EquipmentPrintDossierPage({ searchParams }: Props)
       orderBy: { requestDate: "desc" },
     }),
     prisma.equipmentAccident.findMany({
-      where: { accidentDate: { gte: cutoff } },
+      where: {
+        accidentDate: { gte: cutoff },
+        ...(projectId ? { projectId } : {}),
+      },
       orderBy: { accidentDate: "desc" },
       include: { project: true },
     }),
@@ -91,7 +98,10 @@ export default async function EquipmentPrintDossierPage({ searchParams }: Props)
       orderBy: { date: "desc" },
     }),
     prisma.equipmentShiftLog.findMany({
-      where: { logDate: { gte: cutoff } },
+      where: {
+        logDate: { gte: cutoff },
+        ...(projectId ? { projectId } : {}),
+      },
       include: { equipment: true, project: true },
     }),
     projectId ? prisma.project.findUnique({ where: { id: projectId } }) : null,
@@ -109,9 +119,19 @@ export default async function EquipmentPrintDossierPage({ searchParams }: Props)
   const totalFuelLiters = shiftLogs.reduce((acc, l) => acc + Number(l.fuelLiters || 0), 0);
 
   const operatingTotal = totalWorkingHrs + totalBreakdownHrs;
-  const availabilityRate = operatingTotal > 0 ? ((totalWorkingHrs / operatingTotal) * 100).toFixed(1) : "92.5";
+  const availabilityRate =
+    operatingTotal > 0
+      ? ((totalWorkingHrs / operatingTotal) * 100).toFixed(1)
+      : totalFleet > 0
+      ? (((totalFleet - maintenanceCount) / totalFleet) * 100).toFixed(1)
+      : "0.0";
   const utilizationTotal = totalWorkingHrs + totalIdleHrs + totalBreakdownHrs;
-  const utilizationRate = utilizationTotal > 0 ? ((totalWorkingHrs / utilizationTotal) * 100).toFixed(1) : "81.4";
+  const utilizationRate =
+    utilizationTotal > 0
+      ? ((totalWorkingHrs / utilizationTotal) * 100).toFixed(1)
+      : totalFleet > 0
+      ? ((deployedCount / totalFleet) * 100).toFixed(1)
+      : "0.0";
 
   const totalLaborCost = jobCards.reduce((acc, j) => acc + Number(j.laborCost || 0), 0);
   const totalPartsCost = jobCards.reduce((acc, j) => acc + Number(j.partsCost || 0), 0);
@@ -132,19 +152,19 @@ export default async function EquipmentPrintDossierPage({ searchParams }: Props)
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg p-0.5 text-xs font-semibold">
             <Link
-              href="/equipment/reports/print?period=weekly"
+              href={`/equipment/reports/print?period=weekly${projectId ? `&projectId=${projectId}` : ""}`}
               className={`px-2.5 py-1 rounded-md ${periodUpper === "WEEKLY" ? "bg-blue-600 text-white" : "text-slate-600 dark:text-slate-300"}`}
             >
               Weekly
             </Link>
             <Link
-              href="/equipment/reports/print?period=monthly"
+              href={`/equipment/reports/print?period=monthly${projectId ? `&projectId=${projectId}` : ""}`}
               className={`px-2.5 py-1 rounded-md ${periodUpper === "MONTHLY" ? "bg-blue-600 text-white" : "text-slate-600 dark:text-slate-300"}`}
             >
               Monthly
             </Link>
             <Link
-              href="/equipment/reports/print?period=annual"
+              href={`/equipment/reports/print?period=annual${projectId ? `&projectId=${projectId}` : ""}`}
               className={`px-2.5 py-1 rounded-md ${periodUpper === "ANNUAL" ? "bg-blue-600 text-white" : "text-slate-600 dark:text-slate-300"}`}
             >
               Annual
@@ -205,7 +225,8 @@ export default async function EquipmentPrintDossierPage({ searchParams }: Props)
             </div>
             <div className="p-2">
               <span className="text-[9px] text-slate-600 font-bold uppercase block">Date Generated:</span>
-              <span className="font-mono font-bold text-xs text-black">{now.toLocaleDateString()}</span>
+              <span className="font-mono font-bold text-xs text-black block">{formatEthiopianDate(now, "short")}</span>
+              <span className="font-mono text-[10px] text-slate-600">{now.toLocaleDateString()} G.C.</span>
             </div>
           </div>
         </div>
