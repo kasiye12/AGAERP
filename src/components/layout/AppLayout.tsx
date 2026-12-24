@@ -150,6 +150,7 @@ const navigationGroups: NavGroupDef[] = [
       { name: 'Equipment Master Register', href: '/equipment', icon: Wrench, amharic: 'የማሽነሪዎች መዝገብ' },
       { name: 'Division Reports & Command', href: '/equipment/reports', icon: BarChart3, badge: 'EAMD', amharic: 'የመምሪያ ሪፖርቶችና ኮማንድ' },
       { name: 'Deployment & Hours Tracking', href: '/equipment/deployment', icon: Layers, amharic: 'የማሽነሪ ስምሪትና ሰዓት' },
+      { name: 'Machinery Op-Mgt & Time Register', href: '/equipment/machinery-ops', icon: Clock, badge: 'Op-Mgt', amharic: 'የኪራይ ማሽነሪዎችና ዕለታዊ ሰዓት' },
       { name: 'Equipment Rentals & EPCs', href: '/equipment/rentals', icon: FileText, badge: 'EPC', amharic: 'የኪራይ ውሎችና ክፍያዎች' },
       { name: 'Maintenance & Job Cards', href: '/equipment/maintenance', icon: Wrench, badge: 'JC', amharic: 'የጥገና ስራ ካርዶች' },
     ]

@@ -86,6 +86,7 @@ const ROUTE_DIRECTORY: Record<
   "equipment": { label: "Heavy Equipment Master", amharic: "የማሽነሪዎች መዝገብ", icon: Wrench },
   "equipment/reports": { label: "Equipment Division Reports", amharic: "የማሽነሪ መምሪያ ሪፖርቶች", parentHref: "/equipment", parentLabel: "Equipment" },
   "equipment/deployment": { label: "Equipment Deployment", amharic: "የማሽነሪ ስምሪት", parentHref: "/equipment", parentLabel: "Equipment" },
+  "equipment/machinery-ops": { label: "Machinery Op-Mgt & Time Register", amharic: "የኪራይ ማሽነሪዎችና ዕለታዊ ሰዓት", parentHref: "/equipment", parentLabel: "Equipment" },
   "equipment/rentals": { label: "Equipment Rentals & EPCs", amharic: "የማሽነሪ ኪራይ ውሎች", parentHref: "/equipment", parentLabel: "Equipment" },
   "equipment/fuel": { label: "Fuel Logistics & Bowsers", amharic: "የነዳጅ ስርጭት", parentHref: "/equipment", parentLabel: "Equipment" },
   "equipment/maintenance": { label: "Maintenance & Job Cards", amharic: "የጥገና ስራ ካርዶች", parentHref: "/equipment", parentLabel: "Equipment" },

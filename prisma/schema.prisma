@@ -386,6 +386,11 @@ model Project {
   // Equipment Administration & Maintenance
   equipmentAccidents          EquipmentAccident[]
   auxiliaryRentals            EquipmentAuxiliaryRental[]
+
+  // Machinery Op-Mgt Time Utilization & Rental Advances
+  machineryTimeRegisters      MachineryTimeRegister[]
+  lessorAdvancePayments       LessorAdvancePayment[]
+  rentedPaymentRequests       RentedMachineryPaymentRequest[]
 }
 
 model ProjectAssignment {
@@ -1039,6 +1044,7 @@ model Equipment {
   disposalRecords   DisposalRecord[]
   accidents         EquipmentAccident[]
   tireLogs          EquipmentTireLog[]
+  timeRegisterLines MachineryTimeRegisterLine[]
 }
 
 model EquipmentDeployment {
@@ -3131,7 +3137,9 @@ model EquipmentRentalAgreement {
 
   // Counterparty Details
   vendorOrCustomerName       String
+  ownerNameAmharic           String?   // የባለቤቱ ስም
   vendorOrCustomerTin        String?   // 10-digit TIN
+  licenceType                String    @default("VAT") // VAT (15%), TOT (10%), None
   licenseNumber              String?   // Business/Trade License
   contactPhone               String?
   contactPerson              String?
@@ -3151,6 +3159,14 @@ model EquipmentRentalAgreement {
   plateNumber                String?   // e.g. "3-ET-A41890"
   chassisNo                  String?
   category                   String?   // Excavator, Wheel Loader, Bulldozer, Dump Truck, Grader, Crane
+  mfgYear                    Int?
+  makeModel                  String?
+  kmHrReading                Decimal?  @default(0.00) @db.Decimal(12, 2)
+  capacityM3Hp               String?
+  fuelFilledLiters           Decimal?  @default(0.00) @db.Decimal(10, 2)
+  manualRefNo                String?
+  contractDuration           String?   // e.g. "Unlimited", "6 Months", "1 Year"
+  minHourPerDay              Decimal?  @default(0.00) @db.Decimal(8, 2)
 
   // Contract Terms & Commercial Conditions
   fuelMode                   String    @default("DRY_LEASE") // DRY_LEASE (Hirer provides fuel), WET_LEASE (Lessor provides fuel)
@@ -3158,10 +3174,20 @@ model EquipmentRentalAgreement {
   operatorName               String?
 
   // Financial Rates (LOCKED on Payment Certificates)
-  agreedHourlyRate           Decimal   @db.Decimal(15, 2) // Contractual rate per hour in ETB
-  agreedDailyRate            Decimal?  @db.Decimal(15, 2) // Optional daily flat rate
+  agreedHourlyRate           Decimal   @db.Decimal(15, 2) // Contractual Operational rate per hour in ETB
+  idleHourlyRate             Decimal?  @default(0.00) @db.Decimal(15, 2) // For Machinery: Idle Rate birr/hr
+  agreedDailyRate            Decimal?  @db.Decimal(15, 2) // For Vehicle: Day Rate birr/day
+  nightDailyRate             Decimal?  @default(0.00) @db.Decimal(15, 2) // For Vehicle: Night Rate birr/day
   minMonthlyHours            Decimal?  @default(0.00) @db.Decimal(10, 2) // Minimum guaranteed monthly hours
   overtimeMultiplier         Decimal?  @default(1.00) @db.Decimal(5, 2) // Multiplier for hours beyond normal shift
+  gasOilRate                 Decimal?  @default(0.00) @db.Decimal(10, 2) // Gas Oil Rate birr/Ltr
+  gasOilSubsidyUnitAmt       Decimal?  @default(0.00) @db.Decimal(10, 2) // Gas Oil Subsidy Unit Amount birr/Ltr
+
+  // Control Flags
+  isVoid                     Boolean   @default(false)
+  isLocked                   Boolean   @default(false)
+  isChecked                  Boolean   @default(false)
+  checkedBy                  String?
 
   // Advance Payment (የቅድሚያ ክፍያ) & Recovery Tracking
   advancePaymentAmount       Decimal   @default(0.00) @db.Decimal(15, 2) // Total initial advance paid
@@ -3185,6 +3211,10 @@ model EquipmentRentalAgreement {
   updatedAt                  DateTime  @updatedAt
 
   paymentCertificates        EquipmentPaymentCertificate[]
+  dumpTruckSlabs             EquipmentAgreementDumpSlab[]
+  lessorAdvances             LessorAdvancePayment[]
+  monthlyPaymentRequests     RentedMachineryPaymentRequest[]
+  timeRegisterLines          MachineryTimeRegisterLine[]
 
   @@index([agreementNo])
   @@index([projectId])
@@ -6424,6 +6454,192 @@ model CadWeeklyReport {
   @@index([contractId])
   @@index([status])
   @@index([weekStartDate])
+}
+
+// ==========================================
+// MACHINERY OP-MGT: RENTED MACHINERIES, DAILY TIME UTILIZATION, ADVANCES & MONTHLY PAYMENTS
+// ==========================================
+
+model EquipmentAgreementDumpSlab {
+  id           String                   @id @default(uuid())
+  agreementId  String
+  agreement    EquipmentRentalAgreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  serNo        Int
+  fromKm       Decimal                  @db.Decimal(10, 2)
+  toKm         Decimal                  @db.Decimal(10, 2)
+  ratePerM3Km  Decimal                  @db.Decimal(12, 4) // Rate (birr/m3/Km)
+  createdAt    DateTime                 @default(now())
+
+  @@index([agreementId])
+}
+
+model MachineryTimeRegister {
+  id          String                      @id @default(uuid())
+  refNo       String                      @unique
+  projectId   String?
+  project     Project?                    @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  gcDate      DateTime
+  ethDate     String
+  shift       String                      @default("Day") // Day, Night
+  timeFormat  String                      @default("ETH_12") // ETH_12 (T/K/M/L), HR_24
+  isVoid      Boolean                     @default(false)
+  isLocked    Boolean                     @default(false)
+  isChecked   Boolean                     @default(false)
+  preparedBy  String?
+  checkedBy   String?
+  approvedBy  String?
+  remarks     String?                     @db.NVarChar(Max)
+  createdAt   DateTime                    @default(now())
+  updatedAt   DateTime                    @updatedAt
+
+  lines       MachineryTimeRegisterLine[]
+
+  @@index([projectId])
+  @@index([gcDate])
+  @@index([shift])
+}
+
+model MachineryTimeRegisterLine {
+  id              String                    @id @default(uuid())
+  registerId      String
+  register        MachineryTimeRegister     @relation(fields: [registerId], references: [id], onDelete: Cascade)
+  rowOrder        Int                       @default(1)
+  agreementId     String?
+  agreement       EquipmentRentalAgreement? @relation(fields: [agreementId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  equipmentId     String?
+  equipment       Equipment?                @relation(fields: [equipmentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  equipType       String
+  plateNo         String
+  firstHalfStart  String?
+  firstHalfEnd    String?
+  secondHalfStart String?
+  secondHalfEnd   String?
+  workedHrs       Decimal                   @default(0.00) @db.Decimal(8, 2)
+  idleHrs         Decimal                   @default(0.00) @db.Decimal(8, 2)
+  idleReason      String?                   // FL, AD, OP, MO, CR, WD, FM, ED, WS, LC, MF, WC
+  downHrs         Decimal                   @default(0.00) @db.Decimal(8, 2)
+  downReason      String?                   // PM, WP, WM, UR
+  engineInitial   Decimal                   @default(0.00) @db.Decimal(12, 2)
+  engineFinal     Decimal                   @default(0.00) @db.Decimal(12, 2)
+  engineDiff      Decimal                   @default(0.00) @db.Decimal(12, 2)
+  fuelLtrs        Decimal                   @default(0.00) @db.Decimal(10, 2)
+  hrKmReading     Decimal                   @default(0.00) @db.Decimal(12, 2)
+  operator1stHalf String?
+  operator2ndHalf String?
+  typeOfWork      String?
+  remarks         String?
+
+  @@index([registerId])
+  @@index([plateNo])
+  @@index([agreementId])
+}
+
+model LessorAdvancePayment {
+  id            String                    @id @default(uuid())
+  refNo         String                    @unique
+  issueDate     DateTime
+  issueDateEth  String
+  agreementId   String?
+  agreement     EquipmentRentalAgreement? @relation(fields: [agreementId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  lessorName    String
+  equipType     String
+  plateNo       String
+  projectId     String?
+  project       Project?                  @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  projectName   String?
+  advanceAmount Decimal                   @db.Decimal(15, 2) // Includes 15% VAT and 2% withholding
+  returnDate    DateTime?
+  returnDateEth String?
+  isVoid        Boolean                   @default(false)
+  isLocked      Boolean                   @default(false)
+  isChecked     Boolean                   @default(false)
+  remark        String?                   @db.NVarChar(Max)
+  preparedBy    String?
+  checkedBy     String?
+  approvedBy    String?
+  receivedBy    String?
+  createdAt     DateTime                  @default(now())
+  updatedAt     DateTime                  @updatedAt
+
+  @@index([plateNo])
+  @@index([lessorName])
+  @@index([issueDate])
+}
+
+model RentedMachineryPaymentRequest {
+  id                  String                          @id @default(uuid())
+  requestNo           String                          @unique
+  contractNo          String?
+  manualRefNo         String?
+  contractDateEth     String?
+  cpvNo               String?
+  agreementId         String?
+  agreement           EquipmentRentalAgreement?       @relation(fields: [agreementId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  projectId           String?
+  project             Project?                        @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  lessorName          String
+  tinNo               String?
+  licenceType         String                          @default("VAT") // VAT, TOT, None
+  plateNo             String
+  equipType           String
+  dateFrom            DateTime
+  dateFromEth         String
+  dateTo              DateTime
+  dateToEth           String
+  opHrs               Decimal                         @default(0.00) @db.Decimal(10, 2)
+  idleHrs             Decimal                         @default(0.00) @db.Decimal(10, 2)
+  downHrs             Decimal                         @default(0.00) @db.Decimal(10, 2)
+  opRate              Decimal                         @default(0.00) @db.Decimal(15, 2)
+  idleRate            Decimal                         @default(0.00) @db.Decimal(15, 2)
+  amountOpHrs         Decimal                         @default(0.00) @db.Decimal(15, 2)
+  amountIdleHrs       Decimal                         @default(0.00) @db.Decimal(15, 2)
+  workExecutedTotal   Decimal                         @default(0.00) @db.Decimal(15, 2)
+  advanceTaken        Decimal                         @default(0.00) @db.Decimal(15, 2)
+  totalLessAdvance    Decimal                         @default(0.00) @db.Decimal(15, 2)
+  taxRatePercent      Decimal                         @default(15.00) @db.Decimal(5, 2)
+  vatOrTotAmount      Decimal                         @default(0.00) @db.Decimal(15, 2)
+  invoiceFromCustomer Decimal                         @default(0.00) @db.Decimal(15, 2)
+  applyWht            Boolean                         @default(true)
+  whtRatePercent      Decimal                         @default(2.00) @db.Decimal(5, 2)
+  withholdingTax      Decimal                         @default(0.00) @db.Decimal(15, 2)
+  issuedMaterialsCost Decimal                         @default(0.00) @db.Decimal(15, 2)
+  miscellaneousCosts  Decimal                         @default(0.00) @db.Decimal(15, 2)
+  netPayment          Decimal                         @default(0.00) @db.Decimal(15, 2)
+  invoiceToCustomer   Decimal                         @default(0.00) @db.Decimal(15, 2)
+  remark              String?                         @db.NVarChar(Max)
+  checkedBy           String?
+  approvedBy          String?
+  authorizedBy        String?
+  status              String                          @default("DRAFT") // DRAFT, CHECKED, APPROVED, POSTED, HANDED_OVER
+  isVoid              Boolean                         @default(false)
+  isLocked            Boolean                         @default(false)
+  createdAt           DateTime                        @default(now())
+  updatedAt           DateTime                        @updatedAt
+
+  issuedMaterials     RentedMachineryIssuedMaterial[]
+
+  @@index([plateNo])
+  @@index([lessorName])
+  @@index([projectId])
+  @@index([dateFrom, dateTo])
+}
+
+model RentedMachineryIssuedMaterial {
+  id               String                        @id @default(uuid())
+  paymentRequestId String
+  paymentRequest   RentedMachineryPaymentRequest @relation(fields: [paymentRequestId], references: [id], onDelete: Cascade)
+  issueDate        DateTime
+  issueDateEth     String?
+  sivOrVoucherNo   String?
+  itemDescription  String
+  unit             String?
+  quantity         Decimal                       @default(1.00) @db.Decimal(10, 2)
+  unitCost         Decimal                       @default(0.00) @db.Decimal(15, 2)
+  totalCost        Decimal                       @default(0.00) @db.Decimal(15, 2)
+  costCategory     String                        @default("MATERIAL") // MATERIAL, MISCELLANEOUS
+  remarks          String?
+
+  @@index([paymentRequestId])
 }
 
 
