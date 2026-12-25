@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -23,6 +23,13 @@ import {
   HardHat,
   ChevronRight,
   ExternalLink,
+  Volume2,
+  VolumeX,
+  Bell,
+  Moon,
+  RotateCcw,
+  SlidersHorizontal,
+  Play,
 } from "lucide-react";
 import type { NotificationItem } from "@/lib/notificationsTypes";
 import {
@@ -31,6 +38,19 @@ import {
   ClearAllAlertsButton,
 } from "./NotificationModals";
 import { formatDeterministicDateTime } from "@/lib/dateUtils";
+import {
+  DEFAULT_NOTIFICATION_PREFS,
+  NOTIFICATION_CATEGORIES,
+  NOTIFICATION_TONES,
+  NotificationDomain,
+  NotificationPreferences,
+  isDndActive,
+  loadNotificationPreferences,
+  playNotificationSound,
+  requestDesktopNotificationPermission,
+  saveNotificationPreferences,
+  triggerDesktopNotification,
+} from "@/lib/notificationSound";
 
 interface ProjectOption {
   id: string;
@@ -51,8 +71,35 @@ export function NotificationsClientView({
   const [selectedSeverity, setSelectedSeverity] = useState<string>("ALL");
   const [selectedDomain, setSelectedDomain] = useState<string>("ALL");
   const [activeTab, setActiveTab] = useState<
-    "feed" | "critical" | "approvals" | "compliance"
+    "feed" | "critical" | "approvals" | "compliance" | "settings"
   >("feed");
+  const [prefs, setPrefs] = useState<NotificationPreferences>(DEFAULT_NOTIFICATION_PREFS);
+  const [desktopPerm, setDesktopPerm] = useState<string>("default");
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPrefs(loadNotificationPreferences());
+    if (typeof window !== "undefined" && "Notification" in window) {
+      setDesktopPerm(Notification.permission);
+    } else {
+      setDesktopPerm("unsupported");
+    }
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("tab") === "settings") {
+      setActiveTab("settings");
+    }
+  }, []);
+
+  const updatePrefs = (next: NotificationPreferences, msg?: string) => {
+    setPrefs(next);
+    saveNotificationPreferences(next);
+    if (msg) {
+      setSavedNotice(msg);
+      setTimeout(() => setSavedNotice(null), 2500);
+    }
+  };
+
+  const dndActive = isDndActive(prefs);
 
   // KPI Calculations
   const criticalCount = alerts.filter((a) => a.severity === "CRITICAL").length;
@@ -134,6 +181,32 @@ export function NotificationsClientView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              const next = { ...prefs, soundEnabled: !prefs.soundEnabled };
+              updatePrefs(next, next.soundEnabled ? "Sound alerts enabled" : "Sound alerts muted");
+              if (next.soundEnabled) playNotificationSound(next.tone, next.volume);
+            }}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold border transition-colors ${
+              prefs.soundEnabled && !dndActive
+                ? "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300"
+                : "bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300"
+            }`}
+          >
+            {prefs.soundEnabled && !dndActive ? (
+              <><Volume2 className="w-4 h-4" /> Sound ON</>
+            ) : (
+              <><VolumeX className="w-4 h-4" /> {dndActive ? "Snoozed" : "Muted"}</>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("settings")}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+          >
+            <SlidersHorizontal className="w-4 h-4" /> Preferences
+          </button>
           <ClearAllAlertsButton />
           <BroadcastAlertModal projects={projects} />
           <Link
@@ -291,20 +364,396 @@ export function NotificationsClientView({
 
           <button
             onClick={() => setActiveTab("compliance")}
-            className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center gap-2 ${
+            className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center gap-2 whitespace-nowrap ${
               activeTab === "compliance"
                 ? "border-emerald-600 text-emerald-600 dark:border-emerald-400 dark:text-emerald-400"
                 : "border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300"
             }`}
           >
             <HardHat className="w-4 h-4" />
-            Statutory Safety & Escalation Protocols
+            Statutory Safety &amp; Escalation Protocols
+          </button>
+
+          <button
+            onClick={() => setActiveTab("settings")}
+            className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center gap-2 whitespace-nowrap ${
+              activeTab === "settings"
+                ? "border-purple-600 text-purple-600 dark:border-purple-400 dark:text-purple-400"
+                : "border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300"
+            }`}
+          >
+            <SlidersHorizontal className="w-4 h-4" />
+            Sound &amp; Alert Preferences
           </button>
         </nav>
       </div>
 
       {/* Main Content Area */}
-      {activeTab !== "compliance" ? (
+      {activeTab === "settings" ? (
+        <div className="space-y-6">
+          {savedNotice && (
+            <div className="px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300 text-xs font-semibold flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4" /> {savedNotice}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Acoustic & Sound Profile Card */}
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-5 shadow-xs">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <Volume2 className="w-5 h-5 text-emerald-600" /> Sound Alerts &amp; Tone Studio
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Offline Web Audio synthesizer — instant chimes with zero external audio files.
+                  </p>
+                </div>
+                <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-bold">
+                  <input
+                    type="checkbox"
+                    checked={prefs.soundEnabled}
+                    onChange={(e) =>
+                      updatePrefs(
+                        { ...prefs, soundEnabled: e.target.checked },
+                        e.target.checked ? "Sound alerts enabled" : "Sound alerts muted"
+                      )
+                    }
+                    className="w-4 h-4 accent-emerald-600"
+                  />
+                  {prefs.soundEnabled ? "ON" : "Muted"}
+                </label>
+              </div>
+
+              {/* Volume Slider */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-slate-700 dark:text-slate-300">Alert Volume</span>
+                  <span className="font-mono font-bold text-emerald-600">{Math.round(prefs.volume * 100)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={prefs.volume}
+                  onChange={(e) => updatePrefs({ ...prefs, volume: Number(e.target.value) })}
+                  className="w-full accent-emerald-600 cursor-pointer"
+                />
+              </div>
+
+              {/* Selectable Tones */}
+              <div className="space-y-2">
+                <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Default Notification Tone
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {NOTIFICATION_TONES.map((t) => {
+                    const selected = prefs.tone === t.id;
+                    return (
+                      <div
+                        key={t.id}
+                        className={`p-3 rounded-xl border flex items-start justify-between gap-2 transition-all ${
+                          selected
+                            ? "border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30"
+                            : "border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            updatePrefs({ ...prefs, tone: t.id }, `Tone set to ${t.label}`);
+                            playNotificationSound(t.id, prefs.volume);
+                          }}
+                          className="text-left flex-1"
+                        >
+                          <div className="text-xs font-bold text-slate-900 dark:text-white">{t.label}</div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400">{t.description}</div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => playNotificationSound(t.id, prefs.volume)}
+                          title={`Preview ${t.label}`}
+                          className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-emerald-600 hover:bg-emerald-50"
+                        >
+                          <Play className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-rose-50/60 dark:bg-rose-950/20 border border-rose-200/70 dark:border-rose-900/50 cursor-pointer text-xs">
+                <div>
+                  <div className="font-bold text-rose-900 dark:text-rose-200">Critical Alert Urgent Override</div>
+                  <div className="text-[11px] text-rose-700/80 dark:text-rose-300/80">
+                    Always play the Urgent Pulse double-tone for CRITICAL blockers.
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={prefs.criticalOverrideSound}
+                  onChange={(e) => updatePrefs({ ...prefs, criticalOverrideSound: e.target.checked })}
+                  className="w-4 h-4 accent-rose-600"
+                />
+              </label>
+
+              <div className="flex flex-wrap gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playNotificationSound(prefs.tone, prefs.volume, "INFO", prefs.criticalOverrideSound);
+                    if (prefs.desktopNotifications) {
+                      triggerDesktopNotification(
+                        "AGA ERP Test Alert",
+                        "Sound and desktop notifications are working cleanly.",
+                        "/notifications"
+                      );
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs"
+                >
+                  <Volume2 className="w-3.5 h-3.5" /> Test Notification Sound
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playNotificationSound(prefs.tone, prefs.volume, "CRITICAL", true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs"
+                >
+                  <AlertOctagon className="w-3.5 h-3.5" /> Test Critical Tone
+                </button>
+              </div>
+            </div>
+
+            {/* Delivery Channels, Snooze & Refresh Card */}
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-5 shadow-xs">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Bell className="w-5 h-5 text-blue-600" /> Delivery, Snooze (DND) &amp; Polling
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Control popups, browser desktop notifications, quiet hours, and refresh cadence.
+                </p>
+              </div>
+
+              {/* Snooze / Do Not Disturb */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                    <Moon className="w-3.5 h-3.5 text-amber-500" /> Do Not Disturb (Snooze)
+                  </span>
+                  {dndActive && prefs.dndUntil && (
+                    <span className="text-[11px] font-bold text-amber-600">
+                      Until {formatDeterministicDateTime(new Date(prefs.dndUntil).toISOString())}
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2 text-xs">
+                  {[
+                    { label: "15 min", ms: 15 * 60 * 1000 },
+                    { label: "1 hour", ms: 60 * 60 * 1000 },
+                    { label: "4 hours", ms: 4 * 60 * 60 * 1000 },
+                  ].map((opt) => (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      onClick={() => updatePrefs({ ...prefs, dndUntil: Date.now() + opt.ms }, `Snoozed for ${opt.label}`)}
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-amber-50 dark:hover:bg-amber-950/30 font-semibold"
+                    >
+                      Snooze {opt.label}
+                    </button>
+                  ))}
+                  {dndActive && (
+                    <button
+                      type="button"
+                      onClick={() => updatePrefs({ ...prefs, dndUntil: null }, "Notifications resumed")}
+                      className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold"
+                    >
+                      Resume Now
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Toast & Desktop toggles */}
+              <div className="space-y-2.5 text-xs">
+                <label className="flex items-center justify-between p-3 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer">
+                  <div>
+                    <div className="font-bold text-slate-900 dark:text-white">In-App Live Toast Popups</div>
+                    <div className="text-[11px] text-slate-500">Show bottom-right banner when new alerts arrive.</div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={prefs.toastEnabled}
+                    onChange={(e) => updatePrefs({ ...prefs, toastEnabled: e.target.checked })}
+                    className="w-4 h-4 accent-blue-600"
+                  />
+                </label>
+
+                <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+                  <div>
+                    <div className="font-bold text-slate-900 dark:text-white">Browser Desktop Notifications</div>
+                    <div className="text-[11px] text-slate-500">
+                      Status: <strong className="uppercase">{desktopPerm}</strong>
+                    </div>
+                  </div>
+                  {desktopPerm === "granted" ? (
+                    <input
+                      type="checkbox"
+                      checked={prefs.desktopNotifications}
+                      onChange={(e) => updatePrefs({ ...prefs, desktopNotifications: e.target.checked })}
+                      className="w-4 h-4 accent-blue-600 cursor-pointer"
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={desktopPerm === "unsupported"}
+                      onClick={async () => {
+                        const perm = await requestDesktopNotificationPermission();
+                        setDesktopPerm(perm);
+                        if (perm === "granted") {
+                          updatePrefs({ ...prefs, desktopNotifications: true }, "Desktop notifications enabled");
+                        }
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold disabled:opacity-50"
+                    >
+                      Enable
+                    </button>
+                  )}
+                </div>
+
+                {/* Polling Interval */}
+                <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+                  <div>
+                    <div className="font-bold text-slate-900 dark:text-white">Background Check Interval</div>
+                    <div className="text-[11px] text-slate-500">Pauses automatically when browser tab is hidden.</div>
+                  </div>
+                  <select
+                    value={prefs.pollIntervalSec}
+                    onChange={(e) =>
+                      updatePrefs(
+                        { ...prefs, pollIntervalSec: Number(e.target.value) as NotificationPreferences["pollIntervalSec"] },
+                        "Refresh interval updated"
+                      )
+                    }
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
+                  >
+                    <option value={30}>Every 30s</option>
+                    <option value={60}>Every 60s</option>
+                    <option value={120}>Every 2 min</option>
+                    <option value={300}>Every 5 min</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="pt-1 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => updatePrefs(DEFAULT_NOTIFICATION_PREFS, "Reset to ERP defaults")}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" /> Reset Defaults
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Per-Category Alert & Sound Matrix */}
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
+            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                Category Alert &amp; Sound Rules
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Choose which ERP domains trigger bell alerts and which ones play a sound.
+              </p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300">
+                  <tr>
+                    <th className="px-5 py-3 text-left font-bold">Domain Category</th>
+                    <th className="px-5 py-3 text-center font-bold">Show in Bell</th>
+                    <th className="px-5 py-3 text-center font-bold">Play Sound</th>
+                    <th className="px-5 py-3 text-right font-bold">Preview</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {NOTIFICATION_CATEGORIES.map((cat) => {
+                    const cfg = prefs.categories[cat.key];
+                    return (
+                      <tr key={cat.key} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                        <td className="px-5 py-3">
+                          <div className="flex items-center gap-2.5">
+                            <div className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800">
+                              {getDomainIcon(cat.key)}
+                            </div>
+                            <div>
+                              <div className="font-bold text-slate-900 dark:text-white">{cat.label}</div>
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400">{cat.description}</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-5 py-3 text-center">
+                          <input
+                            type="checkbox"
+                            checked={cfg.enabled}
+                            onChange={(e) =>
+                              updatePrefs({
+                                ...prefs,
+                                categories: {
+                                  ...prefs.categories,
+                                  [cat.key]: { ...cfg, enabled: e.target.checked },
+                                },
+                              })
+                            }
+                            className="w-4 h-4 accent-blue-600 cursor-pointer"
+                          />
+                        </td>
+                        <td className="px-5 py-3 text-center">
+                          <input
+                            type="checkbox"
+                            checked={cfg.sound}
+                            disabled={!cfg.enabled || !prefs.soundEnabled}
+                            onChange={(e) =>
+                              updatePrefs({
+                                ...prefs,
+                                categories: {
+                                  ...prefs.categories,
+                                  [cat.key]: { ...cfg, sound: e.target.checked },
+                                },
+                              })
+                            }
+                            className="w-4 h-4 accent-emerald-600 cursor-pointer disabled:opacity-40"
+                          />
+                        </td>
+                        <td className="px-5 py-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              playNotificationSound(
+                                prefs.tone,
+                                prefs.volume,
+                                cat.key === "TASK" || cat.key === "INVENTORY" ? "WARNING" : "INFO"
+                              )
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 font-semibold text-emerald-700 dark:text-emerald-300"
+                          >
+                            <Play className="w-3 h-3" /> Test
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      ) : activeTab !== "compliance" ? (
         <div className="space-y-4">
           {/* Filter Bar */}
           <div className="flex flex-col sm:flex-row gap-3 items-center justify-between bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
