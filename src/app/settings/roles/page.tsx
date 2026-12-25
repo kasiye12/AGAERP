@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { canUserAccessRoute } from "@/lib/rbac";
 import RBACClientView from "./RBACClientView";
+import RolePermissionsStudio from "./RolePermissionsStudio";
 
 export const dynamic = "force-dynamic";
 
@@ -27,8 +28,21 @@ export default async function RBACPage() {
     redirect("/unauthorized?from=/settings/roles&module=SYSTEM");
   }
 
-  const [rolesRaw, permissionsRaw, usersRaw, auditLogsRaw, workflowsRaw, delegationsRaw] =
-    await Promise.all([
+  const [
+    rolesRaw,
+    permissionsRaw,
+    usersRaw,
+    auditLogsRaw,
+    workflowsRaw,
+    delegationsRaw,
+    docTypeRulesRaw,
+    dataScopesRaw,
+    roleProfilesRaw,
+    projectsRaw,
+    departmentsRaw,
+    locationsRaw,
+    storesRaw,
+  ] = await Promise.all([
       prisma.role.findMany({
         include: {
           permissions: {
@@ -143,6 +157,39 @@ export default async function RBACPage() {
         orderBy: { createdAt: "desc" },
         take: 50,
       }),
+      prisma.docTypePermissionRule.findMany({
+        include: {
+          role: { select: { id: true, name: true, code: true, category: true } },
+        },
+        orderBy: [{ role: { approvalLevel: "desc" } }, { module: "asc" }, { docType: "asc" }, { permLevel: "asc" }],
+      }),
+      prisma.userDataScope.findMany({
+        include: {
+          user: { select: { id: true, username: true, firstName: true, lastName: true } },
+        },
+        orderBy: { createdAt: "desc" },
+      }),
+      prisma.roleProfile.findMany({
+        orderBy: [{ category: "asc" }, { name: "asc" }],
+      }),
+      prisma.project.findMany({
+        select: { id: true, code: true, name: true },
+        orderBy: { code: "asc" },
+      }),
+      prisma.department.findMany({
+        where: { isActive: true },
+        select: { id: true, code: true, name: true },
+        orderBy: { name: "asc" },
+      }),
+      prisma.workLocation.findMany({
+        where: { isActive: true },
+        select: { id: true, code: true, name: true },
+        orderBy: { name: "asc" },
+      }),
+      prisma.store.findMany({
+        select: { id: true, name: true, location: true },
+        orderBy: { name: "asc" },
+      }),
     ]);
 
   const initialAuditLogs = auditLogsRaw.map((log) => ({
@@ -200,15 +247,81 @@ export default async function RBACPage() {
     workflow: d.workflow,
   }));
 
+  const initialDocTypeRules = docTypeRulesRaw.map((r) => ({
+    id: r.id,
+    roleId: r.roleId,
+    roleName: r.role.name,
+    roleCode: r.role.code,
+    roleCategory: r.role.category,
+    docType: r.docType,
+    module: r.module,
+    permLevel: r.permLevel,
+    canSelect: r.canSelect,
+    canRead: r.canRead,
+    canWrite: r.canWrite,
+    canCreate: r.canCreate,
+    canDelete: r.canDelete,
+    canSubmit: r.canSubmit,
+    canCancel: r.canCancel,
+    canAmend: r.canAmend,
+    canReport: r.canReport,
+    canExport: r.canExport,
+    canImport: r.canImport,
+    canPrint: r.canPrint,
+    canEmail: r.canEmail,
+    canShare: r.canShare,
+    canApprove: r.canApprove,
+    ifOwner: r.ifOwner,
+  }));
+
+  const initialDataScopes = dataScopesRaw.map((s) => ({
+    id: s.id,
+    userId: s.userId,
+    userName: `${s.user.firstName} ${s.user.lastName}`.trim(),
+    userUsername: s.user.username,
+    allowDocType: s.allowDocType,
+    forValue: s.forValue,
+    forLabel: s.forLabel,
+    applicableFor: s.applicableFor,
+    isDefault: s.isDefault,
+    createdBy: s.createdBy,
+    createdAt: s.createdAt.toISOString(),
+  }));
+
+  const initialRoleProfiles = roleProfilesRaw.map((p) => {
+    let roleIds: string[] = [];
+    try {
+      const parsed = JSON.parse(p.roleIdsJson);
+      if (Array.isArray(parsed)) roleIds = parsed;
+    } catch {}
+    return {
+      id: p.id,
+      code: p.code,
+      name: p.name,
+      description: p.description,
+      category: p.category,
+      roleIds,
+      primaryRoleId: p.primaryRoleId,
+      isSystem: p.isSystem,
+    };
+  });
+
   return (
-    <div className="p-4 sm:p-6 max-w-7xl mx-auto">
-      <RBACClientView
+    <div className="p-4 sm:p-6 max-w-[1440px] mx-auto">
+      <RolePermissionsStudio
         initialRoles={rolesRaw}
         initialPermissions={permissionsRaw}
         initialUsers={usersRaw}
         initialAuditLogs={initialAuditLogs}
         initialWorkflows={initialWorkflows}
         initialDelegations={initialDelegations}
+        initialDocTypeRules={initialDocTypeRules}
+        initialDataScopes={initialDataScopes}
+        initialRoleProfiles={initialRoleProfiles}
+        projects={projectsRaw}
+        departments={departmentsRaw}
+        locations={locationsRaw}
+        stores={storesRaw.map((s) => ({ id: s.id, code: s.location || "STORE", name: s.name }))}
       />
     </div>
   );

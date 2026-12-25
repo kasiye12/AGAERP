@@ -1263,6 +1263,43 @@ export async function executeWorkflowAction(params: {
     };
   }
 
+  // Four-Eyes Segregation of Duties: block self-approval unless overridden by System Admin
+  if (
+    params.action === "APPROVE" &&
+    !actor.isAdmin &&
+    instance.submittedById &&
+    instance.submittedById === actor.id &&
+    instance.workflowId
+  ) {
+    const wfPolicy = await prisma.approvalWorkflowDefinition.findUnique({
+      where: { id: instance.workflowId },
+      select: { blockSelfApproval: true },
+    });
+    if (wfPolicy?.blockSelfApproval !== false) {
+      return {
+        success: false,
+        message: "Four-Eyes Policy Violation: You cannot approve a document you submitted yourself.",
+      };
+    }
+  }
+
+  // Enforce mandatory comment/remark when configured on the workflow step
+  if (
+    (params.action === "APPROVE" || params.action === "REJECT" || params.action === "RETURN") &&
+    instance.workflowId
+  ) {
+    const stepDef = await prisma.approvalWorkflowStep.findFirst({
+      where: { workflowId: instance.workflowId, stepNumber: targetStep.stepNumber },
+      select: { requireComment: true },
+    });
+    if (stepDef?.requireComment && !(params.comments || "").trim()) {
+      return {
+        success: false,
+        message: `A written remark/justification is mandatory before executing "${params.action}" on "${targetStep.stepName}".`,
+      };
+    }
+  }
+
   if (params.action === "SKIP" && !targetStep.isOptional) {
     return {
       success: false,

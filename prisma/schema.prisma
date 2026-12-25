@@ -54,6 +54,9 @@ model User {
   ictTicketsRequested        IctTicket[]           @relation("IctTicketRequester")
   ictTicketsAssigned         IctTicket[]           @relation("IctTicketAssignee")
   ictMaintenanceJobsAssigned IctMaintenanceJob[]   @relation("IctTechnician")
+
+  // ERPNext-Style User Data Scopes
+  dataScopes                 UserDataScope[]
 }
 
 model Role {
@@ -75,6 +78,7 @@ model Role {
   updatedAt      DateTime     @default(now()) @updatedAt
   permissions    Permission[]
   users          User[]
+  docTypeRules   DocTypePermissionRule[]
 }
 
 model Permission {
@@ -103,6 +107,12 @@ model ApprovalWorkflowDefinition {
   documentCategory String?  @default("ALL") // Optional sub-category scope
   currentVersion   Int      @default(1) // Increments on every structural/rule change
   isActive         Boolean  @default(true)
+  isPublished      Boolean  @default(true) // ERPNext Draft vs Published workflow state
+  blockSelfApproval Boolean @default(true) // Four-Eyes Principle: submitter cannot self-approve
+  allowParallelStages Boolean @default(true)
+  escalationRoleCode String? // Auto-escalation role on SLA breach
+  statesJson       String?  @db.NVarChar(Max) // ERPNext-style Workflow States [{state, docStatus, style, allowEditRole, isFinal, isReject}]
+  transitionsJson  String?  @db.NVarChar(Max) // ERPNext-style Transitions [{state, action, nextState, allowedRole, condition, requireComment, requireAttachment}]
   slaHours         Int      @default(48) // Service Level Agreement in hours
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
@@ -163,6 +173,9 @@ model ApprovalWorkflowStep {
 
   allowRevision         Boolean  @default(true)
   allowDelegation       Boolean  @default(true)
+  requireComment        Boolean  @default(false) // Enforce comment/justification before sign-off
+  requireAttachment     Boolean  @default(false)
+  escalationRoleCode    String?  // Step-level SLA breach escalation role
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
 
@@ -275,6 +288,74 @@ model ApprovalActionLog {
   @@index([entityType, entityId])
   @@index([instanceId])
   @@index([createdAt])
+}
+
+// ==========================================
+// ERPNEXT-STYLE ROLE PERMISSION MANAGER, USER DATA SCOPES & ROLE PROFILES
+// ==========================================
+
+model DocTypePermissionRule {
+  id         String   @id @default(uuid())
+  roleId     String
+  role       Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  docType    String   // e.g. PurchaseOrder, PaymentVoucher, MaterialRequest, PayrollRecord
+  module     String   // FINANCE, PROCUREMENT, WAREHOUSE, EQUIPMENT, FLEET, PROJECTS, CONTRACTS, HR, HSE, AUDIT, DOCUMENTS, SYSTEM
+  permLevel  Int      @default(0) // 0: Standard, 1: Sensitive/Financial, 2: Executive/Audit
+
+  // Granular ERPNext Flags
+  canSelect  Boolean  @default(true)
+  canRead    Boolean  @default(true)
+  canWrite   Boolean  @default(false)
+  canCreate  Boolean  @default(false)
+  canDelete  Boolean  @default(false)
+  canSubmit  Boolean  @default(false)
+  canCancel  Boolean  @default(false)
+  canAmend   Boolean  @default(false)
+  canReport  Boolean  @default(true)
+  canExport  Boolean  @default(false)
+  canImport  Boolean  @default(false)
+  canPrint   Boolean  @default(true)
+  canEmail   Boolean  @default(false)
+  canShare   Boolean  @default(false)
+  canApprove Boolean  @default(false)
+  ifOwner    Boolean  @default(false) // Only If Creator / Owner scope
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([roleId, docType, permLevel])
+  @@index([docType])
+  @@index([module])
+}
+
+model UserDataScope {
+  id              String   @id @default(uuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  allowDocType    String   // Project, Department, WorkLocation, Store, CostCategory
+  forValue        String   // ID or canonical code/name
+  forLabel        String   // Human-readable display label
+  applicableFor   String?  // null = all DocTypes, or specific DocType name
+  isDefault       Boolean  @default(false)
+  hideDescendants Boolean  @default(false)
+  createdBy       String?
+  createdAt       DateTime @default(now())
+
+  @@unique([userId, allowDocType, forValue])
+  @@index([userId])
+}
+
+model RoleProfile {
+  id            String   @id @default(uuid())
+  code          String   @unique
+  name          String   @unique
+  description   String?  @db.NVarChar(Max)
+  category      String   @default("OPERATIONAL") // SYSTEM, EXECUTIVE, MANAGEMENT, OPERATIONAL, COMPLIANCE
+  roleIdsJson   String   @db.NVarChar(Max) // JSON array of Role IDs included in bundle
+  primaryRoleId String?
+  isSystem      Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 }
 
 

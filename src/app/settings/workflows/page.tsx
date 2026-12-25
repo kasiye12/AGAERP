@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { canUserAccessRoute } from "@/lib/rbac";
 import { WorkflowsClientView } from "./WorkflowsClientView";
+import { WorkflowStudioClient } from "./WorkflowStudioClient";
 
 export const dynamic = "force-dynamic";
 
@@ -78,6 +79,11 @@ export default async function WorkflowSettingsPage() {
     documentCategory: w.documentCategory,
     currentVersion: w.currentVersion,
     isActive: w.isActive,
+    isPublished: w.isPublished,
+    blockSelfApproval: w.blockSelfApproval,
+    escalationRoleCode: w.escalationRoleCode,
+    statesJson: w.statesJson,
+    transitionsJson: w.transitionsJson,
     slaHours: w.slaHours,
     instanceCount: w._count.instances,
     steps: w.steps.map((s) => ({
@@ -171,8 +177,8 @@ export default async function WorkflowSettingsPage() {
   }));
 
   return (
-    <div className="p-4 sm:p-6 max-w-7xl mx-auto">
-      <WorkflowsClientView
+    <div className="p-4 sm:p-6 max-w-[1440px] mx-auto">
+      <WorkflowStudioClient
         workflows={workflows}
         recentInstances={recentInstances}
         delegations={delegations}
