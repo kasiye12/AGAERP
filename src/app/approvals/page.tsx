@@ -538,6 +538,25 @@ export default async function ApprovalsPage({
                 >
                   {activeWorkflow.isActive ? "ACTIVE" : "PAUSED"}
                 </span>
+                {activeWorkflow.blockSelfApproval !== false && (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                    Four-Eyes SoD
+                  </span>
+                )}
+                <span
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                    activeWorkflow.isPublished !== false
+                      ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
+                      : "bg-amber-50 text-amber-700"
+                  }`}
+                >
+                  {activeWorkflow.isPublished !== false ? "Published" : "Draft"}
+                </span>
+                {activeWorkflow.escalationRoleCode && (
+                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
+                    Escalation: {activeWorkflow.escalationRoleCode}
+                  </span>
+                )}
               </div>
               <p className="text-[11px] text-gray-500 dark:text-gray-400">
                 {activeWorkflow.description} • {wfStageEntries.length} Stage{wfStageEntries.length === 1 ? "" : "s"} ({activeWorkflow.steps.length} Approver Steps)

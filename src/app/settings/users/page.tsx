@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { canUserAccessRoute } from "@/lib/rbac";
+import Link from "next/link";
 import { UserManagementClientView } from "./UserManagementClientView";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +28,7 @@ export default async function UsersSettingsPage() {
     redirect("/unauthorized?from=/settings/users&module=SYSTEM");
   }
 
-  const [usersRaw, roles, auditLogsRaw, allProjects, employees] = await Promise.all([
+  const [usersRaw, roles, auditLogsRaw, allProjects, employees, dataScopeCount, roleProfileCount, docTypeRuleCount] = await Promise.all([
     prisma.user.findMany({
       include: {
         role: {
@@ -132,6 +133,9 @@ export default async function UsersSettingsPage() {
       },
       orderBy: { firstName: "asc" },
     }),
+    prisma.userDataScope.count(),
+    prisma.roleProfile.count(),
+    prisma.docTypePermissionRule.count(),
   ]);
 
   // Sanitize sensitive password hashes before crossing RSC boundary
@@ -142,7 +146,34 @@ export default async function UsersSettingsPage() {
   }));
 
   return (
-    <div className="p-4 sm:p-8 max-w-7xl mx-auto">
+    <div className="p-4 sm:p-8 max-w-7xl mx-auto space-y-5">
+      <div className="rounded-2xl bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 border border-slate-800 p-4 text-white flex flex-wrap items-center justify-between gap-4 shadow-md text-xs">
+        <div>
+          <div className="font-bold text-emerald-300 uppercase tracking-wider text-[10px]">
+            ERPNext-Style Governance Connected
+          </div>
+          <div className="font-semibold mt-0.5 text-slate-200">
+            <strong>{docTypeRuleCount}</strong> DocType Perm Rules &bull;{" "}
+            <strong>{roleProfileCount}</strong> Role Profiles &bull;{" "}
+            <strong>{dataScopeCount}</strong> User Data Scopes
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/settings/roles"
+            className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold"
+          >
+            Open Role Permission Studio →
+          </Link>
+          <Link
+            href="/settings/workflows"
+            className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-bold"
+          >
+            Open Workflow Builder →
+          </Link>
+        </div>
+      </div>
+
       <UserManagementClientView
         users={users}
         roles={roles}
