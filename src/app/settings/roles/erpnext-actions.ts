@@ -202,54 +202,214 @@ export async function addDocTypePermissionRule(params: {
   roleId: string;
   docType: string;
   permLevel: number;
+  customModule?: string;
+  isCustom?: boolean;
+  preset?: "READ_ONLY" | "CREATOR" | "FULL";
+  applyToSysAdmin?: boolean;
 }): Promise<{ success: boolean; ruleId?: string; message?: string }> {
   try {
     const auth = await requireGovernanceAdmin();
     if (!auth.allowed) return { success: false, message: auth.message };
 
-    const docMeta = ERP_DOCTYPES.find((d) => d.docType === params.docType);
-    if (!docMeta) return { success: false, message: "Unknown DocType." };
+    const rawDocType = (params.docType || "").trim();
+    if (!rawDocType) return { success: false, message: "Document Type (DocType) is required." };
+
+    const sanitizedDocType = rawDocType.replace(/[^a-zA-Z0-9_]/g, "");
+    if (!sanitizedDocType) {
+      return { success: false, message: "DocType name must contain letters or numbers." };
+    }
+
+    const docMeta = ERP_DOCTYPES.find((d) => d.docType === sanitizedDocType);
+    const resolvedModule = docMeta
+      ? docMeta.module
+      : (params.customModule || "CUSTOM").trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_") || "CUSTOM";
 
     const existing = await prisma.docTypePermissionRule.findUnique({
       where: {
         roleId_docType_permLevel: {
           roleId: params.roleId,
-          docType: params.docType,
+          docType: sanitizedDocType,
           permLevel: params.permLevel,
         },
       },
     });
     if (existing) {
-      return { success: false, message: `Rule already exists for ${params.docType} at Level ${params.permLevel}.` };
+      return { success: false, message: `Rule already exists for ${sanitizedDocType} at Level ${params.permLevel}.` };
     }
+
+    const isSub = docMeta ? docMeta.isSubmittable : true;
+    const presetFlags =
+      params.preset === "FULL"
+        ? {
+            canSelect: true, canRead: true, canWrite: true, canCreate: true, canDelete: true,
+            canSubmit: isSub, canCancel: isSub, canAmend: isSub, canApprove: isSub,
+            canReport: true, canExport: true, canImport: true, canPrint: true, canEmail: true, canShare: true,
+            ifOwner: false,
+          }
+        : params.preset === "CREATOR"
+        ? {
+            canSelect: true, canRead: true, canWrite: true, canCreate: true, canDelete: false,
+            canSubmit: isSub, canCancel: false, canAmend: isSub, canApprove: false,
+            canReport: true, canExport: false, canImport: false, canPrint: true, canEmail: false, canShare: false,
+            ifOwner: true,
+          }
+        : {
+            canSelect: true, canRead: true, canWrite: false, canCreate: false, canDelete: false,
+            canSubmit: false, canCancel: false, canAmend: false, canApprove: false,
+            canReport: true, canExport: false, canImport: false, canPrint: true, canEmail: false, canShare: false,
+            ifOwner: false,
+          };
 
     const created = await prisma.docTypePermissionRule.create({
       data: {
         roleId: params.roleId,
-        docType: params.docType,
-        module: docMeta.module,
+        docType: sanitizedDocType,
+        module: resolvedModule,
         permLevel: params.permLevel,
-        canSelect: true,
-        canRead: true,
-        canReport: true,
-        canPrint: true,
+        ...presetFlags,
       },
+    });
+
+    // If System Admin creates a brand-new custom DocType, optionally ensure ROLE_SYS_ADMIN also holds full rule
+    if (!docMeta && params.applyToSysAdmin !== false) {
+      const sysAdminRole = await prisma.role.findFirst({
+        where: { OR: [{ code: "ROLE_SYS_ADMIN" }, { name: "System Administrator" }] },
+        select: { id: true },
+      });
+      if (sysAdminRole && sysAdminRole.id !== params.roleId) {
+        const hasAdminRule = await prisma.docTypePermissionRule.findUnique({
+          where: {
+            roleId_docType_permLevel: {
+              roleId: sysAdminRole.id,
+              docType: sanitizedDocType,
+              permLevel: params.permLevel,
+            },
+          },
+        });
+        if (!hasAdminRule) {
+          await prisma.docTypePermissionRule.create({
+            data: {
+              roleId: sysAdminRole.id,
+              docType: sanitizedDocType,
+              module: resolvedModule,
+              permLevel: params.permLevel,
+              canSelect: true, canRead: true, canWrite: true, canCreate: true, canDelete: true,
+              canSubmit: true, canCancel: true, canAmend: true, canApprove: true,
+              canReport: true, canExport: true, canImport: true, canPrint: true, canEmail: true, canShare: true,
+              ifOwner: false,
+            },
+          });
+        }
+      }
+    }
+
+    await prisma.auditLog.create({
+      data: {
+        userId: auth.userId || null,
+        action: docMeta ? "CREATE_DOCTYPE_PERMISSION" : "CREATE_CUSTOM_DOCTYPE_PERMISSION",
+        entity: "DocTypePermissionRule",
+        entityId: created.id,
+        changes: {
+          docType: sanitizedDocType,
+          module: resolvedModule,
+          permLevel: params.permLevel,
+          roleId: params.roleId,
+          preset: params.preset || "READ_ONLY",
+          isCustom: !docMeta,
+        },
+      },
+    });
+
+    revalidateGovernance();
+    return {
+      success: true,
+      ruleId: created.id,
+      message: docMeta
+        ? `Added permission rule for ${docMeta.label} (L${params.permLevel}).`
+        : `Created custom DocType "${sanitizedDocType}" under ${resolvedModule}.`,
+    };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to add permission rule." };
+  }
+}
+
+/**
+ * Adds a missing built-in DocType rule across ALL matching roles or syncs a custom permission directly onto roles.
+ */
+export async function syncDocumentToMatrixForAllRoles(params: {
+  docType: string;
+  customModule?: string;
+  roleIds: string[];
+  permLevel?: number;
+  preset?: "READ_ONLY" | "CREATOR" | "FULL";
+}): Promise<{ success: boolean; created?: number; message?: string }> {
+  try {
+    const auth = await requireGovernanceAdmin();
+    if (!auth.allowed) return { success: false, message: auth.message };
+
+    const sanitizedDocType = (params.docType || "").trim().replace(/[^a-zA-Z0-9_]/g, "");
+    if (!sanitizedDocType) return { success: false, message: "DocType name is required." };
+    if (!params.roleIds || params.roleIds.length === 0) {
+      return { success: false, message: "Select at least one role." };
+    }
+
+    const docMeta = ERP_DOCTYPES.find((d) => d.docType === sanitizedDocType);
+    const resolvedModule = docMeta
+      ? docMeta.module
+      : (params.customModule || "CUSTOM").trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_") || "CUSTOM";
+    const level = params.permLevel ?? 0;
+    const isSub = docMeta ? docMeta.isSubmittable : true;
+
+    const flags =
+      params.preset === "FULL"
+        ? {
+            canSelect: true, canRead: true, canWrite: true, canCreate: true, canDelete: true,
+            canSubmit: isSub, canCancel: isSub, canAmend: isSub, canApprove: isSub,
+            canReport: true, canExport: true, canImport: true, canPrint: true, canEmail: true, canShare: true,
+            ifOwner: false,
+          }
+        : params.preset === "CREATOR"
+        ? {
+            canSelect: true, canRead: true, canWrite: true, canCreate: true, canDelete: false,
+            canSubmit: isSub, canCancel: false, canAmend: isSub, canApprove: false,
+            canReport: true, canExport: false, canImport: false, canPrint: true, canEmail: false, canShare: false,
+            ifOwner: true,
+          }
+        : {
+            canSelect: true, canRead: true, canWrite: false, canCreate: false, canDelete: false,
+            canSubmit: false, canCancel: false, canAmend: false, canApprove: false,
+            canReport: true, canExport: false, canImport: false, canPrint: true, canEmail: false, canShare: false,
+            ifOwner: false,
+          };
+
+    let created = 0;
+    await prisma.$transaction(async (tx) => {
+      for (const roleId of params.roleIds) {
+        const exists = await tx.docTypePermissionRule.findUnique({
+          where: { roleId_docType_permLevel: { roleId, docType: sanitizedDocType, permLevel: level } },
+        });
+        if (exists) continue;
+        await tx.docTypePermissionRule.create({
+          data: { roleId, docType: sanitizedDocType, module: resolvedModule, permLevel: level, ...flags },
+        });
+        created++;
+      }
     });
 
     await prisma.auditLog.create({
       data: {
         userId: auth.userId || null,
-        action: "CREATE_DOCTYPE_PERMISSION",
+        action: "BULK_ADD_CUSTOM_DOCTYPE",
         entity: "DocTypePermissionRule",
-        entityId: created.id,
-        changes: { docType: params.docType, permLevel: params.permLevel, roleId: params.roleId },
+        entityId: sanitizedDocType,
+        changes: { docType: sanitizedDocType, module: resolvedModule, roleCount: params.roleIds.length, created },
       },
     });
 
     revalidateGovernance();
-    return { success: true, ruleId: created.id };
+    return { success: true, created, message: `Added "${sanitizedDocType}" rule to ${created} role(s).` };
   } catch (error: any) {
-    return { success: false, message: error?.message || "Failed to add permission rule." };
+    return { success: false, message: error?.message || "Bulk add failed." };
   }
 }
 

@@ -33,9 +33,11 @@ import { AdminGovernanceNav } from "@/components/common/AdminGovernanceNav";
 import { SearchableSelect } from "@/components/common/SearchableSelect";
 import {
   ERP_DOCTYPES,
+  ERP_MODULES,
   ERPNEXT_PERMISSION_FLAGS,
   ALLOW_SCOPE_DOCTYPES,
   ErpNextPermFlagKey,
+  mergeDocTypesWithCustom,
 } from "@/lib/erpnextPermissions";
 import { SOD_RULES, ENTERPRISE_MODULES } from "@/lib/rbac-defaults";
 import {
@@ -51,12 +53,16 @@ import {
   deleteRoleProfile,
   applyRoleProfileToUser,
 } from "./erpnext-actions";
+import { toggleRolePermission } from "./actions";
 import {
   CreateRoleModal,
   EditRoleModal,
   CloneRoleModal,
   AssignUserRoleModal,
   EditApprovalPrivilegesModal,
+  CreatePermissionModal,
+  EditPermissionModal,
+  DeletePermissionModal,
 } from "./RoleModals";
 import RBACClientView from "./RBACClientView";
 
@@ -134,7 +140,7 @@ export default function RolePermissionsStudio(props: StudioProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [activeTab, setActiveTab] = useState<
-    "matrix" | "scopes" | "profiles" | "roles" | "simulator" | "sod" | "legacy"
+    "matrix" | "customPerms" | "scopes" | "profiles" | "roles" | "simulator" | "sod" | "legacy"
   >("matrix");
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
@@ -156,6 +162,17 @@ export default function RolePermissionsStudio(props: StudioProps) {
   const [newRuleRoleId, setNewRuleRoleId] = useState(props.initialRoles[0]?.id || "");
   const [newRuleDocType, setNewRuleDocType] = useState(ERP_DOCTYPES[0].docType);
   const [newRuleLevel, setNewRuleLevel] = useState<number>(0);
+  const [newRuleIsCustom, setNewRuleIsCustom] = useState(false);
+  const [newCustomDocType, setNewCustomDocType] = useState("");
+  const [newCustomModule, setNewCustomModule] = useState("CUSTOM");
+  const [newRulePreset, setNewRulePreset] = useState<"READ_ONLY" | "CREATOR" | "FULL">("READ_ONLY");
+
+  // Custom Permission Keys tab & modal state
+  const [customPermSearch, setCustomPermSearch] = useState("");
+  const [customPermModuleFilter, setCustomPermModuleFilter] = useState("ALL");
+  const [createPermOpen, setCreatePermOpen] = useState(false);
+  const [editPermTarget, setEditPermTarget] = useState<any | null>(null);
+  const [deletePermTarget, setDeletePermTarget] = useState<any | null>(null);
 
   // Copy Rules state
   const [showCopyModal, setShowCopyModal] = useState(false);
@@ -216,14 +233,20 @@ export default function RolePermissionsStudio(props: StudioProps) {
     [props.initialUsers]
   );
 
+  const allDocTypes = useMemo(() => mergeDocTypesWithCustom(rules), [rules]);
+  const customDocTypeCount = useMemo(
+    () => allDocTypes.filter((d) => d.isCustom).length,
+    [allDocTypes]
+  );
+
   const docTypeOptions = useMemo(
     () =>
-      ERP_DOCTYPES.map((d) => ({
+      allDocTypes.map((d) => ({
         value: d.docType,
-        label: `${d.label}`,
+        label: d.isCustom ? `${d.label} [CUSTOM]` : `${d.label}`,
         subLabel: `${d.module} • ${d.amharic}`,
       })),
-    []
+    [allDocTypes]
   );
 
   const filteredRules = useMemo(() => {
@@ -234,13 +257,25 @@ export default function RolePermissionsStudio(props: StudioProps) {
       if (filterDocType !== "ALL" && r.docType !== filterDocType) return false;
       if (filterLevel !== "ALL" && String(r.permLevel) !== filterLevel) return false;
       if (q) {
-        const docMeta = ERP_DOCTYPES.find((d) => d.docType === r.docType);
+        const docMeta = allDocTypes.find((d) => d.docType === r.docType);
         const hay = `${r.roleName} ${r.roleCode || ""} ${r.docType} ${docMeta?.label || ""} ${r.module}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [rules, filterRoleId, filterModule, filterDocType, filterLevel, searchText]);
+  }, [rules, allDocTypes, filterRoleId, filterModule, filterDocType, filterLevel, searchText]);
+
+  const filteredPermissions = useMemo(() => {
+    const q = customPermSearch.trim().toLowerCase();
+    return props.initialPermissions.filter((p) => {
+      if (customPermModuleFilter !== "ALL" && p.module !== customPermModuleFilter) return false;
+      if (q) {
+        const hay = `${p.name} ${p.code || ""} ${p.module} ${p.action} ${p.description || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [props.initialPermissions, customPermSearch, customPermModuleFilter]);
 
   const scopeValueOptions = useMemo(() => {
     if (scopeAllowType === "Project") return props.projects.map((p) => ({ value: p.id, label: `${p.code} — ${p.name}` }));
@@ -265,7 +300,7 @@ export default function RolePermissionsStudio(props: StudioProps) {
   const simResult = useMemo(() => {
     const user = props.initialUsers.find((u) => u.id === simUserId);
     const role = props.initialRoles.find((r) => r.id === user?.role?.id);
-    const docMeta = ERP_DOCTYPES.find((d) => d.docType === simDocType);
+    const docMeta = allDocTypes.find((d) => d.docType === simDocType);
     const matchedRule = rules.find(
       (r) => r.roleId === role?.id && r.docType === simDocType && r.permLevel === simLevel
     );
@@ -299,7 +334,7 @@ export default function RolePermissionsStudio(props: StudioProps) {
     }
 
     return { user, role, docMeta, matchedRule, isSysAdmin, withinDoa, scopes, flags };
-  }, [simUserId, simDocType, simLevel, simAmount, simIsOwner, props.initialUsers, props.initialRoles, props.initialDataScopes, rules]);
+  }, [simUserId, simDocType, simLevel, simAmount, simIsOwner, props.initialUsers, props.initialRoles, props.initialDataScopes, rules, allDocTypes]);
 
   const handleToggleFlag = (rule: SerializedDocTypeRule, flag: ErpNextPermFlagKey) => {
     const nextVal = !rule[flag];
@@ -389,6 +424,13 @@ export default function RolePermissionsStudio(props: StudioProps) {
             </button>
             <button
               type="button"
+              onClick={() => setCreatePermOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-slate-950 text-xs font-bold shadow"
+            >
+              <Key className="w-3.5 h-3.5" /> + Custom Permission
+            </button>
+            <button
+              type="button"
               onClick={() => setCreateRoleOpen(true)}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 text-xs font-bold shadow"
             >
@@ -399,16 +441,21 @@ export default function RolePermissionsStudio(props: StudioProps) {
 
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mt-4">
           <div className="rounded-xl bg-white/5 border border-white/10 p-3">
-            <div className="text-[11px] uppercase text-slate-400 font-semibold">Active Roles</div>
-            <div className="text-xl font-bold text-white mt-0.5">{stats.roles}</div>
+            <div className="text-[11px] uppercase text-slate-400 font-semibold">Documents Catalog</div>
+            <div className="text-xl font-bold text-white mt-0.5">
+              {ERP_DOCTYPES.length}
+              {customDocTypeCount > 0 && (
+                <span className="text-xs font-mono text-sky-300 ml-1">+{customDocTypeCount}</span>
+              )}
+            </div>
           </div>
           <div className="rounded-xl bg-white/5 border border-white/10 p-3">
             <div className="text-[11px] uppercase text-slate-400 font-semibold">DocType Perm Rules</div>
             <div className="text-xl font-bold text-emerald-300 mt-0.5">{stats.rules}</div>
           </div>
           <div className="rounded-xl bg-white/5 border border-white/10 p-3">
-            <div className="text-[11px] uppercase text-slate-400 font-semibold">User Data Scopes</div>
-            <div className="text-xl font-bold text-sky-300 mt-0.5">{stats.scopes}</div>
+            <div className="text-[11px] uppercase text-slate-400 font-semibold">Permission Keys</div>
+            <div className="text-xl font-bold text-sky-300 mt-0.5">{props.initialPermissions.length}</div>
           </div>
           <div className="rounded-xl bg-white/5 border border-white/10 p-3">
             <div className="text-[11px] uppercase text-slate-400 font-semibold">Role Profiles</div>
@@ -441,6 +488,7 @@ export default function RolePermissionsStudio(props: StudioProps) {
       <div className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
         {[
           { key: "matrix" as const, label: "Role Permission Manager", icon: SlidersHorizontal, badge: `${filteredRules.length}` },
+          { key: "customPerms" as const, label: "Custom Permissions", icon: Key, badge: `${props.initialPermissions.length}` },
           { key: "scopes" as const, label: "User Permissions (Data Scopes)", icon: Database, badge: `${props.initialDataScopes.length}` },
           { key: "profiles" as const, label: "Role Profiles (Bundles)", icon: Layers, badge: `${props.initialRoleProfiles.length}` },
           { key: "roles" as const, label: "Roles & DoA Hierarchy", icon: Shield, badge: `${props.initialRoles.length}` },
@@ -516,7 +564,7 @@ export default function RolePermissionsStudio(props: StudioProps) {
                 className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
               >
                 <option value="ALL">All Modules</option>
-                {Array.from(new Set(ERP_DOCTYPES.map((d) => d.module))).map((m) => (
+                {Array.from(new Set(allDocTypes.map((d) => d.module))).sort().map((m) => (
                   <option key={m} value={m}>{m}</option>
                 ))}
               </select>
@@ -553,48 +601,112 @@ export default function RolePermissionsStudio(props: StudioProps) {
           </div>
 
           {showAddRule && (
-            <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 flex flex-wrap items-end gap-3 text-xs">
-              <div className="w-56">
-                <label className="block font-bold mb-1">Role</label>
-                <SearchableSelect options={roleOptions} value={newRuleRoleId} onChange={setNewRuleRoleId} size="sm" allowCustom={false} clearable={false} />
+            <div className="p-4 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 space-y-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-bold text-emerald-900 dark:text-emerald-200">
+                  Add Document Permission Rule (Built-in or Custom DocType)
+                </div>
+                <label className="inline-flex items-center gap-2 cursor-pointer font-semibold text-sky-700 dark:text-sky-300">
+                  <input
+                    type="checkbox"
+                    checked={newRuleIsCustom}
+                    onChange={(e) => setNewRuleIsCustom(e.target.checked)}
+                    className="accent-sky-600"
+                  />
+                  Create Custom Document Type (not in default list)
+                </label>
               </div>
-              <div className="w-64">
-                <label className="block font-bold mb-1">DocType</label>
-                <SearchableSelect options={docTypeOptions} value={newRuleDocType} onChange={setNewRuleDocType} size="sm" allowCustom={false} clearable={false} />
-              </div>
-              <div className="w-36">
-                <label className="block font-bold mb-1">PermLevel</label>
-                <select
-                  value={newRuleLevel}
-                  onChange={(e) => setNewRuleLevel(Number(e.target.value))}
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="w-56">
+                  <label className="block font-bold mb-1">Role</label>
+                  <SearchableSelect options={roleOptions} value={newRuleRoleId} onChange={setNewRuleRoleId} size="sm" allowCustom={false} clearable={false} />
+                </div>
+                {!newRuleIsCustom ? (
+                  <div className="w-72">
+                    <label className="block font-bold mb-1">ERP Document Type ({allDocTypes.length})</label>
+                    <SearchableSelect options={docTypeOptions} value={newRuleDocType} onChange={setNewRuleDocType} size="sm" allowCustom={false} clearable={false} />
+                  </div>
+                ) : (
+                  <>
+                    <div className="w-56">
+                      <label className="block font-bold mb-1">Custom DocType Key *</label>
+                      <input
+                        value={newCustomDocType}
+                        onChange={(e) => setNewCustomDocType(e.target.value)}
+                        placeholder="e.g. SiteSafetyPermit"
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 font-mono"
+                      />
+                    </div>
+                    <div className="w-40">
+                      <label className="block font-bold mb-1">Module</label>
+                      <select
+                        value={newCustomModule}
+                        onChange={(e) => setNewCustomModule(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
+                      >
+                        {ERP_MODULES.map((m) => (
+                          <option key={m} value={m}>{m}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </>
+                )}
+                <div className="w-36">
+                  <label className="block font-bold mb-1">PermLevel</label>
+                  <select
+                    value={newRuleLevel}
+                    onChange={(e) => setNewRuleLevel(Number(e.target.value))}
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+                  >
+                    <option value={0}>Level 0 (Standard)</option>
+                    <option value={1}>Level 1 (Sensitive)</option>
+                    <option value={2}>Level 2 (Executive)</option>
+                  </select>
+                </div>
+                <div className="w-40">
+                  <label className="block font-bold mb-1">Access Preset</label>
+                  <select
+                    value={newRulePreset}
+                    onChange={(e) => setNewRulePreset(e.target.value as any)}
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
+                  >
+                    <option value="READ_ONLY">Read Only</option>
+                    <option value="CREATOR">Creator (If Owner)</option>
+                    <option value="FULL">Full Access</option>
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  disabled={isPending || (newRuleIsCustom && !newCustomDocType.trim())}
+                  onClick={() =>
+                    startTransition(async () => {
+                      const targetDoc = newRuleIsCustom ? newCustomDocType.trim() : newRuleDocType;
+                      const res = await addDocTypePermissionRule({
+                        roleId: newRuleRoleId,
+                        docType: targetDoc,
+                        permLevel: newRuleLevel,
+                        customModule: newRuleIsCustom ? newCustomModule : undefined,
+                        isCustom: newRuleIsCustom,
+                        preset: newRulePreset,
+                      });
+                      if (res.success) {
+                        notify("ok", res.message || "Permission rule added.");
+                        setShowAddRule(false);
+                        setNewCustomDocType("");
+                        router.refresh();
+                      } else notify("err", res.message || "Failed to add rule.");
+                    })
+                  }
+                  className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold disabled:opacity-50"
                 >
-                  <option value={0}>Level 0 (Standard)</option>
-                  <option value={1}>Level 1 (Sensitive)</option>
-                  <option value={2}>Level 2 (Executive)</option>
-                </select>
+                  {newRuleIsCustom ? "Create Custom Rule" : "Create Rule"}
+                </button>
               </div>
-              <button
-                type="button"
-                disabled={isPending}
-                onClick={() =>
-                  startTransition(async () => {
-                    const res = await addDocTypePermissionRule({
-                      roleId: newRuleRoleId,
-                      docType: newRuleDocType,
-                      permLevel: newRuleLevel,
-                    });
-                    if (res.success) {
-                      notify("ok", "Permission rule added.");
-                      setShowAddRule(false);
-                      router.refresh();
-                    } else notify("err", res.message || "Failed to add rule.");
-                  })
-                }
-                className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
-              >
-                Create Rule
-              </button>
+              {newRuleIsCustom && (
+                <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                  Custom DocTypes are saved directly to the database and automatically granted to System Administrator with full rights. Use alphanumeric / underscore characters (e.g. <code className="font-mono">GatePassRequest</code>).
+                </p>
+              )}
             </div>
           )}
 
@@ -660,7 +772,7 @@ export default function RolePermissionsStudio(props: StudioProps) {
                   </tr>
                 ) : (
                   filteredRules.map((rule) => {
-                    const docMeta = ERP_DOCTYPES.find((d) => d.docType === rule.docType);
+                    const docMeta = allDocTypes.find((d) => d.docType === rule.docType);
                     return (
                       <tr key={rule.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                         <td className="border-r border-slate-100 dark:border-slate-800 px-2.5 py-2">
@@ -673,7 +785,12 @@ export default function RolePermissionsStudio(props: StudioProps) {
                             <span className="px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-[9px] font-mono font-bold text-slate-500">
                               {rule.module}
                             </span>
-                            {docMeta?.isSubmittable && (
+                            {docMeta?.isCustom && (
+                              <span className="px-1.5 py-0.2 rounded bg-sky-100 dark:bg-sky-950/60 text-[9px] font-bold text-sky-700 dark:text-sky-300">
+                                CUSTOM
+                              </span>
+                            )}
+                            {docMeta?.isSubmittable && !docMeta?.isCustom && (
                               <span className="px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950/60 text-[9px] font-bold text-indigo-600 dark:text-indigo-300">
                                 Submittable
                               </span>
@@ -750,6 +867,159 @@ export default function RolePermissionsStudio(props: StudioProps) {
                               <Trash2 className="w-3 h-3" />
                             </button>
                           </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================= */}
+      {/* TAB 1B: CUSTOM PERMISSION KEYS (ADMIN MANAGED)                    */}
+      {/* ================================================================= */}
+      {activeTab === "customPerms" && (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-sm text-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Key className="w-4 h-4 text-sky-600" /> System Admin Custom Permission Keys
+              </h3>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Define customized action permissions (e.g. <code className="font-mono">OVERRIDE_TAX_RATE</code>, <code className="font-mono">PRINT_EXECUTIVE_PAYSLIP</code>) and toggle role assignments inline.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCreatePermOpen(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold shadow shrink-0"
+            >
+              <Plus className="w-4 h-4" /> Create Custom Permission
+            </button>
+          </div>
+
+          <div className="flex flex-wrap gap-3 items-center">
+            <div className="relative flex-1 min-w-56">
+              <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-slate-400" />
+              <input
+                value={customPermSearch}
+                onChange={(e) => setCustomPermSearch(e.target.value)}
+                placeholder="Search permission name, code, module, or description..."
+                className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+              />
+            </div>
+            <select
+              value={customPermModuleFilter}
+              onChange={(e) => setCustomPermModuleFilter(e.target.value)}
+              className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
+            >
+              <option value="ALL">All Modules</option>
+              {Array.from(new Set([...ERP_MODULES, ...props.initialPermissions.map((p: any) => p.module)])).sort().map((m) => (
+                <option key={m} value={m}>{m}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="overflow-x-auto border border-slate-200 dark:border-slate-700 rounded-xl max-h-[600px]">
+            <table className="w-full text-xs border-collapse">
+              <thead className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                <tr>
+                  <th className="p-2.5 text-left min-w-56">Permission Key &amp; Code</th>
+                  <th className="p-2.5 text-left">Module / Action</th>
+                  <th className="p-2.5 text-left min-w-80">Assigned Roles (Click to Toggle)</th>
+                  <th className="p-2.5 text-right min-w-28">Manage</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {filteredPermissions.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="p-8 text-center text-slate-400">
+                      No permissions match your search. Click <strong>Create Custom Permission</strong> to add one.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredPermissions.map((perm: any) => {
+                    const assignedIds = new Set((perm.roles || []).map((r: any) => r.id));
+                    return (
+                      <tr key={perm.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 align-top">
+                        <td className="p-2.5">
+                          <div className="font-mono font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                            {perm.name}
+                            {perm.isSensitive && (
+                              <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 text-[9px] font-sans font-bold">
+                                SENSITIVE
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10px] font-mono text-slate-400">{perm.code || "NO-CODE"}</div>
+                          {perm.description && (
+                            <div className="text-[11px] text-slate-500 mt-0.5">{perm.description}</div>
+                          )}
+                        </td>
+                        <td className="p-2.5 whitespace-nowrap">
+                          <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-bold text-[10px] mr-1">
+                            {perm.module}
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 font-bold text-[10px]">
+                            {perm.action}
+                          </span>
+                        </td>
+                        <td className="p-2.5">
+                          <div className="flex flex-wrap gap-1">
+                            {props.initialRoles.map((role: any) => {
+                              const active = assignedIds.has(role.id);
+                              const isProtectedAdmin = role.isProtected && role.code === "ROLE_SYS_ADMIN";
+                              return (
+                                <button
+                                  key={role.id}
+                                  type="button"
+                                  disabled={isPending || isProtectedAdmin}
+                                  onClick={() =>
+                                    startTransition(async () => {
+                                      const res = await toggleRolePermission(role.id, perm.id);
+                                      if (res.success) {
+                                        notify("ok", `${!active ? "Granted" : "Revoked"} ${perm.name} on ${role.name}.`);
+                                        router.refresh();
+                                      } else {
+                                        notify("err", res.message || "Update blocked.");
+                                      }
+                                    })
+                                  }
+                                  title={
+                                    isProtectedAdmin
+                                      ? "System Administrator root privileges are protected"
+                                      : `${active ? "Revoke from" : "Grant to"} ${role.name} (${role.code})`
+                                  }
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border transition-colors ${
+                                    active
+                                      ? "bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-700"
+                                      : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-400 hover:text-slate-700 hover:border-slate-400"
+                                  } ${isProtectedAdmin ? "opacity-80 cursor-not-allowed" : ""}`}
+                                >
+                                  {role.code?.replace("ROLE_", "") || role.name}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </td>
+                        <td className="p-2.5 text-right whitespace-nowrap space-x-1">
+                          <button
+                            type="button"
+                            onClick={() => setEditPermTarget(perm)}
+                            className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 font-semibold"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeletePermTarget(perm)}
+                            className="px-2 py-1 rounded bg-red-50 hover:bg-red-100 text-red-600 dark:bg-red-950/50 dark:text-red-300 font-semibold"
+                          >
+                            Delete
+                          </button>
                         </td>
                       </tr>
                     );
@@ -1425,6 +1695,38 @@ export default function RolePermissionsStudio(props: StudioProps) {
       )}
       {editPrivilegesRole && (
         <EditApprovalPrivilegesModal role={editPrivilegesRole} isOpen={!!editPrivilegesRole} onClose={() => setEditPrivilegesRole(null)} />
+      )}
+      <CreatePermissionModal
+        isOpen={createPermOpen}
+        onClose={() => setCreatePermOpen(false)}
+        availableModules={[...ERP_MODULES]}
+        onSuccess={() => {
+          notify("ok", "Custom permission created and granted to System Admin.");
+          router.refresh();
+        }}
+      />
+      {editPermTarget && (
+        <EditPermissionModal
+          permission={editPermTarget}
+          isOpen={!!editPermTarget}
+          onClose={() => setEditPermTarget(null)}
+          availableModules={[...ERP_MODULES]}
+          onSuccess={() => {
+            notify("ok", "Permission updated.");
+            router.refresh();
+          }}
+        />
+      )}
+      {deletePermTarget && (
+        <DeletePermissionModal
+          permission={deletePermTarget}
+          isOpen={!!deletePermTarget}
+          onClose={() => setDeletePermTarget(null)}
+          onSuccess={() => {
+            notify("ok", "Permission removed.");
+            router.refresh();
+          }}
+        />
       )}
     </div>
   );
