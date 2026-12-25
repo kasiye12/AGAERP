@@ -45,6 +45,7 @@ import {
   toggleDocTypePermissionFlag,
   setRowPermissionsBulk,
   addDocTypePermissionRule,
+  syncDocumentToMatrixForAllRoles,
   deleteDocTypePermissionRule,
   copyDocTypeRulesBetweenRoles,
   addUserDataScope,
@@ -178,6 +179,16 @@ export default function RolePermissionsStudio(props: StudioProps) {
   const [showCopyModal, setShowCopyModal] = useState(false);
   const [copySourceId, setCopySourceId] = useState(props.initialRoles[0]?.id || "");
   const [copyTargetId, setCopyTargetId] = useState(props.initialRoles[1]?.id || "");
+
+  // Bulk Assign DocType to Multiple Roles state
+  const [showBulkDocModal, setShowBulkDocModal] = useState(false);
+  const [bulkDocIsCustom, setBulkDocIsCustom] = useState(false);
+  const [bulkDocType, setBulkDocType] = useState(ERP_DOCTYPES[0].docType);
+  const [bulkCustomDocType, setBulkCustomDocType] = useState("");
+  const [bulkCustomModule, setBulkCustomModule] = useState("CUSTOM");
+  const [bulkPermLevel, setBulkPermLevel] = useState<number>(0);
+  const [bulkPreset, setBulkPreset] = useState<"READ_ONLY" | "CREATOR" | "FULL">("READ_ONLY");
+  const [bulkRoleIds, setBulkRoleIds] = useState<string[]>([]);
 
   // User Data Scope form state
   const [scopeUserId, setScopeUserId] = useState(props.initialUsers[0]?.id || "");
@@ -582,13 +593,20 @@ export default function RolePermissionsStudio(props: StudioProps) {
                 <option value="2">L2</option>
               </select>
             </div>
-            <div className="md:col-span-3 flex gap-2 justify-end">
+            <div className="md:col-span-3 flex gap-1.5 justify-end flex-wrap">
+              <button
+                type="button"
+                onClick={() => setShowBulkDocModal(true)}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300 font-bold"
+              >
+                <Layers className="w-3.5 h-3.5" /> Bulk Assign
+              </button>
               <button
                 type="button"
                 onClick={() => setShowCopyModal(true)}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 font-bold"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 font-bold"
               >
-                <Copy className="w-3.5 h-3.5" /> Copy Role Rules
+                <Copy className="w-3.5 h-3.5" /> Copy
               </button>
               <button
                 type="button"
@@ -1628,6 +1646,187 @@ export default function RolePermissionsStudio(props: StudioProps) {
           initialWorkflows={props.initialWorkflows}
           initialDelegations={props.initialDelegations}
         />
+      )}
+
+      {/* Bulk Assign DocType to Multiple Roles Modal */}
+      {showBulkDocModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 w-full max-w-lg space-y-4 text-xs shadow-2xl">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Bulk Assign Document to Multiple Roles
+                </h3>
+                <p className="text-slate-500 mt-0.5">
+                  Push any built-in or custom DocType permission rule across multiple roles in one click (existing rules are preserved).
+                </p>
+              </div>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-sky-700 dark:text-sky-300 shrink-0">
+                <input
+                  type="checkbox"
+                  checked={bulkDocIsCustom}
+                  onChange={(e) => setBulkDocIsCustom(e.target.checked)}
+                  className="accent-sky-600"
+                />
+                Custom Doc
+              </label>
+            </div>
+
+            {!bulkDocIsCustom ? (
+              <div>
+                <label className="block font-bold mb-1">ERP Document Type ({allDocTypes.length})</label>
+                <SearchableSelect
+                  options={docTypeOptions}
+                  value={bulkDocType}
+                  onChange={setBulkDocType}
+                  size="sm"
+                  allowCustom={false}
+                  clearable={false}
+                />
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold mb-1">Custom DocType Key *</label>
+                  <input
+                    value={bulkCustomDocType}
+                    onChange={(e) => setBulkCustomDocType(e.target.value)}
+                    placeholder="e.g. GatePassRequest"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Module</label>
+                  <select
+                    value={bulkCustomModule}
+                    onChange={(e) => setBulkCustomModule(e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
+                  >
+                    {ERP_MODULES.map((m) => (
+                      <option key={m} value={m}>{m}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold mb-1">PermLevel</label>
+                <select
+                  value={bulkPermLevel}
+                  onChange={(e) => setBulkPermLevel(Number(e.target.value))}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+                >
+                  <option value={0}>Level 0 (Standard)</option>
+                  <option value={1}>Level 1 (Sensitive)</option>
+                  <option value={2}>Level 2 (Executive)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Access Preset</label>
+                <select
+                  value={bulkPreset}
+                  onChange={(e) => setBulkPreset(e.target.value as any)}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
+                >
+                  <option value="READ_ONLY">Read Only</option>
+                  <option value="CREATOR">Creator (If Owner)</option>
+                  <option value="FULL">Full Access</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="font-bold">Target Roles ({bulkRoleIds.length} selected)</label>
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setBulkRoleIds(props.initialRoles.map((r) => r.id))}
+                    className="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 font-semibold"
+                  >
+                    All
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBulkRoleIds(props.initialRoles.filter((r) => (r.approvalLevel || 1) >= 3).map((r) => r.id))}
+                    className="px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold"
+                  >
+                    L3+ Managers
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBulkRoleIds([])}
+                    className="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 font-semibold"
+                  >
+                    Clear
+                  </button>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5 max-h-44 overflow-y-auto p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40">
+                {props.initialRoles.map((r) => {
+                  const selected = bulkRoleIds.includes(r.id);
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() =>
+                        setBulkRoleIds((prev) =>
+                          selected ? prev.filter((id) => id !== r.id) : [...prev, r.id]
+                        )
+                      }
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                        selected
+                          ? "bg-sky-600 border-sky-600 text-white"
+                          : "bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300"
+                      }`}
+                    >
+                      {r.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowBulkDocModal(false)}
+                className="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isPending || bulkRoleIds.length === 0 || (bulkDocIsCustom && !bulkCustomDocType.trim())}
+                onClick={() =>
+                  startTransition(async () => {
+                    const res = await syncDocumentToMatrixForAllRoles({
+                      docType: bulkDocIsCustom ? bulkCustomDocType.trim() : bulkDocType,
+                      customModule: bulkDocIsCustom ? bulkCustomModule : undefined,
+                      roleIds: bulkRoleIds,
+                      permLevel: bulkPermLevel,
+                      preset: bulkPreset,
+                    });
+                    if (res.success) {
+                      notify("ok", res.message || "Rules assigned.");
+                      setShowBulkDocModal(false);
+                      setBulkCustomDocType("");
+                      setBulkRoleIds([]);
+                      router.refresh();
+                    } else {
+                      notify("err", res.message || "Bulk assign failed.");
+                    }
+                  })
+                }
+                className="px-4 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold disabled:opacity-50"
+              >
+                Assign to {bulkRoleIds.length} Role(s)
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Copy Role Rules Modal */}

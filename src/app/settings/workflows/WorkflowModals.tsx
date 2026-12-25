@@ -18,12 +18,15 @@ import {
 } from "lucide-react";
 import {
   WORKFLOW_DOCUMENT_TYPES,
+  getAllWorkflowDocumentTypes,
   ASSIGNEE_TYPE_OPTIONS,
   MANAGEMENT_LEVEL_LABELS,
   CONDITION_TYPE_OPTIONS,
   StructuredConditionRule,
   formatAssigneeLabel,
 } from "@/lib/workflowCatalog";
+import { ERP_MODULES } from "@/lib/erpnextPermissions";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 import {
   createWorkflowDefinition,
   updateWorkflowDefinition,
@@ -159,11 +162,12 @@ export function NewWorkflowModal({
 
   if (!isOpen) return null;
 
-  const selectedDocMeta = WORKFLOW_DOCUMENT_TYPES.find((d) => d.entityType === entityType);
+  const allWorkflowDocTypes = React.useMemo(() => getAllWorkflowDocumentTypes(), []);
+  const selectedDocMeta = allWorkflowDocTypes.find((d) => d.entityType === entityType);
 
   const handleEntityChange = (val: string) => {
     setEntityType(val);
-    const found = WORKFLOW_DOCUMENT_TYPES.find((d) => d.entityType === val);
+    const found = allWorkflowDocTypes.find((d) => d.entityType === val);
     if (found) {
       setModule(found.module);
       setCode(`${found.defaultCode}_CUSTOM`);
@@ -220,20 +224,24 @@ export function NewWorkflowModal({
         <form onSubmit={handleSubmit} className="space-y-3 text-xs">
           <div>
             <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-              Target Document / Transaction Type
+              Target Document / Transaction Type ({allWorkflowDocTypes.length} ERP Docs + Custom)
             </label>
-            <select
+            <SearchableSelect
+              options={[
+                ...allWorkflowDocTypes.map((d) => ({
+                  value: d.entityType,
+                  label: `${d.label} (${d.entityType})`,
+                  subLabel: `${d.module}${d.isCore ? " • Core Workflow" : ""} • ${d.amharicLabel}`,
+                })),
+                { value: "__CUSTOM__", label: "+ Custom Document Entity Type", subLabel: "Define a new document key" },
+              ]}
               value={entityType}
-              onChange={(e) => handleEntityChange(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-medium"
-            >
-              {WORKFLOW_DOCUMENT_TYPES.map((d) => (
-                <option key={d.entityType} value={d.entityType}>
-                  {d.label} ({d.entityType})
-                </option>
-              ))}
-              <option value="__CUSTOM__">+ Custom Document Entity Type</option>
-            </select>
+              onChange={handleEntityChange}
+              placeholder="Search any ERP document type..."
+              size="sm"
+              allowCustom={false}
+              clearable={false}
+            />
           </div>
 
           {entityType === "__CUSTOM__" && (
@@ -304,7 +312,7 @@ export function NewWorkflowModal({
                 onChange={(e) => setModule(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
               >
-                {["WAREHOUSE", "PROCUREMENT", "FINANCE", "CONTRACTS", "HR", "EQUIPMENT", "HSE", "ICT", "PROJECTS"].map((m) => (
+                {ERP_MODULES.map((m) => (
                   <option key={m} value={m}>{m}</option>
                 ))}
               </select>

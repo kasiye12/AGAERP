@@ -1,3 +1,5 @@
+import { ERP_DOCTYPES, ErpDocTypeMeta } from "./erpnextPermissions";
+
 export interface WorkflowDocumentTypeMeta {
   entityType: string;
   defaultCode: string;
@@ -7,6 +9,7 @@ export interface WorkflowDocumentTypeMeta {
   amharicLabel: string;
   description: string;
   categories: string[];
+  isCore?: boolean;
 }
 
 export const WORKFLOW_DOCUMENT_TYPES: WorkflowDocumentTypeMeta[] = [
@@ -151,6 +154,66 @@ export const WORKFLOW_DOCUMENT_TYPES: WorkflowDocumentTypeMeta[] = [
     ],
   },
 ];
+
+/**
+ * Returns the full catalog of ERP document types eligible for Approval Workflows:
+ * - All 13 rich core workflow document definitions first (preserving bilingual metadata & categories)
+ * - Followed by all remaining documents from the 178-document ERP_DOCTYPES registry
+ * - Optionally merged with custom DocTypes created by System Admin
+ */
+export function getAllWorkflowDocumentTypes(
+  extraDocTypes: Array<{ docType: string; module: string }> = []
+): WorkflowDocumentTypeMeta[] {
+  const seen = new Set<string>();
+  const list: WorkflowDocumentTypeMeta[] = [];
+
+  for (const core of WORKFLOW_DOCUMENT_TYPES) {
+    seen.add(core.entityType);
+    list.push({ ...core, isCore: true });
+  }
+
+  // Prefer submittable docs first, then remaining master docs
+  const orderedErp: ErpDocTypeMeta[] = [
+    ...ERP_DOCTYPES.filter((d) => d.isSubmittable),
+    ...ERP_DOCTYPES.filter((d) => !d.isSubmittable),
+  ];
+
+  for (const d of orderedErp) {
+    if (seen.has(d.docType)) continue;
+    seen.add(d.docType);
+    const upperCode = d.docType.replace(/([a-z])([A-Z])/g, "$1_$2").toUpperCase();
+    list.push({
+      entityType: d.docType,
+      defaultCode: `WF_${upperCode.slice(0, 24)}`,
+      module: d.module,
+      shortTab: upperCode,
+      label: d.label,
+      amharicLabel: d.amharic,
+      description: `Approval workflow for ${d.label} (${d.module} module).`,
+      categories: ["ALL"],
+      isCore: false,
+    });
+  }
+
+  for (const extra of extraDocTypes) {
+    if (!extra.docType || seen.has(extra.docType)) continue;
+    seen.add(extra.docType);
+    const upperCode = extra.docType.replace(/([a-z])([A-Z])/g, "$1_$2").toUpperCase();
+    list.push({
+      entityType: extra.docType,
+      defaultCode: `WF_${upperCode.slice(0, 24)}`,
+      module: extra.module || "CUSTOM",
+      shortTab: upperCode,
+      label: extra.docType.replace(/([a-z])([A-Z])/g, "$1 $2"),
+      amharicLabel: "ብጁ ሰነድ",
+      description: `Custom admin-defined document approval workflow (${extra.module || "CUSTOM"}).`,
+      categories: ["ALL"],
+      isCore: false,
+    });
+  }
+
+  return list;
+}
 
 export const ASSIGNEE_TYPE_OPTIONS = [
   { value: "ROLE", label: "Specific Role (RBAC Role)", hint: "Any active user holding the selected RBAC role or valid DoA delegation" },
