@@ -723,38 +723,6 @@ export const CANONICAL_PERMISSIONS: CanonicalPermissionDef[] = [
     isSensitive: true,
     description: "Delete and decommission unassigned custom enterprise roles",
   },
-  {
-    name: "PERM_VIEW",
-    code: "AUTH-SYS-008",
-    module: "SYSTEM",
-    action: "VIEW",
-    isSensitive: false,
-    description: "View system permissions catalog, classification indices, and assigned roles",
-  },
-  {
-    name: "PERM_CREATE",
-    code: "AUTH-SYS-009",
-    module: "SYSTEM",
-    action: "CREATE",
-    isSensitive: true,
-    description: "Create and register new custom permissions in the system catalog",
-  },
-  {
-    name: "PERM_UPDATE",
-    code: "AUTH-SYS-010",
-    module: "SYSTEM",
-    action: "UPDATE",
-    isSensitive: true,
-    description: "Update permission metadata, action classifications, and sensitivity status",
-  },
-  {
-    name: "PERM_DELETE",
-    code: "AUTH-SYS-011",
-    module: "SYSTEM",
-    action: "DELETE",
-    isSensitive: true,
-    description: "Permanently delete and unmap custom permissions from roles",
-  },
 ];
 
 export interface CanonicalRoleDef {

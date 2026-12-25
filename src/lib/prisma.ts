@@ -32,13 +32,40 @@ const JSON_FIELDS = new Set([
   'payload'
 ])
 
-function sanitizeData(data: any): any {
+const RELATION_MUTATION_KEYS = new Set([
+  'connect',
+  'disconnect',
+  'set',
+  'connectOrCreate',
+  'delete',
+  'deleteMany',
+  'update',
+  'updateMany',
+  'upsert',
+  'create',
+  'createMany',
+])
+
+function isRelationInput(val: any): boolean {
+  if (!val || typeof val !== 'object' || Array.isArray(val) || val instanceof Date) return false
+  const keys = Object.keys(val)
+  return keys.length > 0 && keys.every((k) => RELATION_MUTATION_KEYS.has(k))
+}
+
+function sanitizeData(data: any, model?: string): any {
   if (!data || typeof data !== 'object') return data
   if (data instanceof Date) return data
-  if (Array.isArray(data)) return data.map(sanitizeData)
+  if (Array.isArray(data)) return data.map((item) => sanitizeData(item, model))
   const clean: any = {}
   for (const [k, v] of Object.entries(data)) {
-    if (JSON_FIELDS.has(k) && typeof v === 'object' && v !== null && !(v instanceof Date)) {
+    const isRolePermissionsRelation = k === 'permissions' && (model === 'Role' || isRelationInput(v))
+    if (
+      !isRolePermissionsRelation &&
+      JSON_FIELDS.has(k) &&
+      typeof v === 'object' &&
+      v !== null &&
+      !(v instanceof Date)
+    ) {
       clean[k] = JSON.stringify(v)
     } else {
       clean[k] = sanitizeData(v)
@@ -55,9 +82,9 @@ function createExtendedClient() {
         async $allOperations({ model, operation, args, query }: any) {
           if (args && typeof args === 'object') {
             if (args.where) args.where = stripMode(args.where)
-            if (args.data) args.data = sanitizeData(args.data)
-            if (args.create) args.create = sanitizeData(args.create)
-            if (args.update) args.update = sanitizeData(args.update)
+            if (args.data) args.data = sanitizeData(args.data, model)
+            if (args.create) args.create = sanitizeData(args.create, model)
+            if (args.update) args.update = sanitizeData(args.update, model)
           }
           return query(args)
         }

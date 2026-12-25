@@ -312,50 +312,64 @@ export const DEFAULT_ROLE_PROFILE_SPECS = [
     code: "PROF_EXEC_BOARD",
     name: "Executive Leadership Profile",
     category: "EXECUTIVE",
-    description: "Full executive visibility and L5 final authorization across Finance, Commercial, HR, and Operations.",
-    roleCodes: ["ROLE_GM", "ROLE_DGM", "ROLE_FIN_DIR"],
+    description: "Executive oversight and L4–L5 authorization across Finance, Commercial, Contracts, and Operations.",
+    roleCodes: ["ROLE_FIN_DIR", "ROLE_COMM_DIR"],
   },
   {
     code: "PROF_FINANCE_CTRL",
     name: "Finance & Treasury Controller",
     category: "MANAGEMENT",
     description: "Accounts payable, bank checks, GL journals, VAT/WHT declarations, budgets, and payroll disbursement.",
-    roleCodes: ["ROLE_FIN_DIR", "ROLE_AP_OFF"],
+    roleCodes: ["ROLE_FIN_DIR", "ROLE_FIN_ACC"],
+  },
+  {
+    code: "PROF_COMMERCIAL",
+    name: "Commercial & Contracts Profile",
+    category: "MANAGEMENT",
+    description: "Subcontractor IPCs, variations, claims, guarantees, and commercial contract administration.",
+    roleCodes: ["ROLE_COMM_DIR", "ROLE_CON_MGR"],
   },
   {
     code: "PROF_PROJECT_OPS",
     name: "Site Project Operations Profile",
     category: "OPERATIONAL",
     description: "Project management, site measurements, daily diaries, material requisitions, and equipment deployment.",
-    roleCodes: ["ROLE_PMO_MGR", "ROLE_SITE_ENG"],
+    roleCodes: ["ROLE_PMO_MGR", "ROLE_ENG_RES"],
   },
   {
     code: "PROF_PROCUREMENT_SC",
     name: "Procurement & Supply Chain Profile",
     category: "OPERATIONAL",
-    description: "Purchase requisitions, RFQ comparison, purchase orders, vendor management, and store controls.",
-    roleCodes: ["ROLE_PRC_MGR", "ROLE_STR_KPR"],
+    description: "Purchase requisitions, RFQ comparison, purchase orders, vendor management, and MoF 19–23 store controls.",
+    roleCodes: ["ROLE_PRC_MGR", "ROLE_PRC_OFF", "ROLE_SCM_MGR", "ROLE_SCM_STR"],
   },
   {
     code: "PROF_EQP_FLEET",
     name: "Equipment & Fleet Operations Profile",
     category: "OPERATIONAL",
     description: "Machinery master, rented agreements, daily time utilization, maintenance job cards, and fuel bowsers.",
-    roleCodes: ["ROLE_EQP_DIR", "ROLE_EQP_WRK"],
+    roleCodes: ["ROLE_EQP_DIR", "ROLE_EQP_WRK", "ROLE_FLT_DSP"],
   },
   {
     code: "PROF_HR_PAYROLL",
     name: "HR & Payroll Administration Profile",
     category: "MANAGEMENT",
     description: "Employee master, attendance, daily manpower, personnel actions, flexible pension, and monthly payroll.",
-    roleCodes: ["ROLE_HR_DIR"],
+    roleCodes: ["ROLE_HRM_DIR"],
+  },
+  {
+    code: "PROF_HSE_COMPLIANCE",
+    name: "HSE & Environmental Safety Profile",
+    category: "COMPLIANCE",
+    description: "Safety incidents (OF-071), toolbox talks, PPE audits, and occupational medical claims.",
+    roleCodes: ["ROLE_HSE_MGR"],
   },
   {
     code: "PROF_AUDIT_COMP",
     name: "Internal Audit & Compliance Profile",
     category: "COMPLIANCE",
     description: "Read-only enterprise audit access, SoD inspection, NCR findings, and controlled document vault.",
-    roleCodes: ["ROLE_AUDITOR"],
+    roleCodes: ["ROLE_AUD_INT"],
   },
 ] as const;
 
@@ -368,21 +382,25 @@ export function buildDefaultMatrixRuleForRole(role: {
 }, doc: ErpDocTypeMeta) {
   const code = (role.code || "").toUpperCase();
   const isSysAdmin = code === "ROLE_SYS_ADMIN" || role.category === "SYSTEM";
-  const isAuditor = code.includes("AUDITOR") || role.category === "COMPLIANCE";
+  const isAuditor = code === "ROLE_AUD_INT" || code.includes("AUDITOR");
   const isExec = role.approvalLevel >= 4 || role.category === "EXECUTIVE";
 
   const moduleOwnerMatch =
-    (code.includes("FIN") && doc.module === "FINANCE") ||
-    (code.includes("AP_") && doc.module === "FINANCE") ||
-    (code.includes("PRC") && doc.module === "PROCUREMENT") ||
-    (code.includes("STR") && doc.module === "WAREHOUSE") ||
-    (code.includes("EQP") && (doc.module === "EQUIPMENT" || doc.module === "FLEET")) ||
-    (code.includes("HR") && doc.module === "HR") ||
-    (code.includes("HSE") && doc.module === "HSE") ||
-    (code.includes("PMO") && (doc.module === "PROJECTS" || doc.module === "CONTRACTS")) ||
-    (code.includes("SITE") && (doc.module === "PROJECTS" || doc.module === "WAREHOUSE" || doc.module === "EQUIPMENT")) ||
-    (code.includes("CON") && doc.module === "CONTRACTS") ||
-    (code.includes("QS") && (doc.module === "CONTRACTS" || doc.module === "PROJECTS"));
+    (code === "ROLE_FIN_DIR" && doc.module === "FINANCE") ||
+    (code === "ROLE_FIN_ACC" && doc.module === "FINANCE") ||
+    (code === "ROLE_PRC_MGR" && (doc.module === "PROCUREMENT" || doc.docType === "MaterialRequest")) ||
+    (code === "ROLE_PRC_OFF" && (doc.module === "PROCUREMENT" && doc.docType !== "Supplier")) ||
+    (code === "ROLE_SCM_MGR" && (doc.module === "WAREHOUSE" || doc.docType === "PurchaseRequisition")) ||
+    (code === "ROLE_SCM_STR" && doc.module === "WAREHOUSE" && doc.docType !== "DisposalRecord") ||
+    (code === "ROLE_EQP_DIR" && (doc.module === "EQUIPMENT" || doc.module === "FLEET")) ||
+    (code === "ROLE_EQP_WRK" && ["JobCard", "Equipment", "MachineryTimeRegister"].includes(doc.docType)) ||
+    (code === "ROLE_FLT_DSP" && (doc.module === "FLEET" || doc.docType === "MachineryTimeRegister")) ||
+    (code === "ROLE_HRM_DIR" && doc.module === "HR") ||
+    (code === "ROLE_HSE_MGR" && doc.module === "HSE") ||
+    (code === "ROLE_COMM_DIR" && doc.module === "CONTRACTS") ||
+    (code === "ROLE_CON_MGR" && doc.module === "CONTRACTS") ||
+    (code === "ROLE_PMO_MGR" && (doc.module === "PROJECTS" || doc.docType === "MaterialRequest" || doc.docType === "PurchaseRequisition")) ||
+    (code === "ROLE_ENG_RES" && (doc.module === "PROJECTS" || doc.docType === "MaterialRequest" || doc.docType === "MachineryTimeRegister"));
 
   if (isSysAdmin) {
     return {
@@ -435,6 +453,10 @@ export function buildDefaultMatrixRuleForRole(role: {
   }
 
   if (moduleOwnerMatch) {
+    const isApproverRole = doc.isSubmittable && role.canApprove;
+    const isSodApproverOnly =
+      (code === "ROLE_PRC_MGR" && doc.docType === "PurchaseOrder") ||
+      (code === "ROLE_FIN_DIR" && doc.docType === "JournalEntry");
     return {
       roleId: role.id,
       docType: doc.docType,
@@ -442,20 +464,20 @@ export function buildDefaultMatrixRuleForRole(role: {
       permLevel: 0,
       canSelect: true,
       canRead: true,
-      canWrite: true,
-      canCreate: true,
-      canDelete: role.approvalLevel >= 3,
-      canSubmit: doc.isSubmittable,
-      canCancel: doc.isSubmittable && role.approvalLevel >= 3,
-      canAmend: doc.isSubmittable,
-      canApprove: doc.isSubmittable && role.canApprove,
+      canWrite: isSodApproverOnly ? false : true,
+      canCreate: isSodApproverOnly ? false : true,
+      canDelete: isSodApproverOnly ? false : role.approvalLevel >= 3,
+      canSubmit: isSodApproverOnly ? false : doc.isSubmittable,
+      canCancel: doc.isSubmittable && role.approvalLevel >= 4,
+      canAmend: isSodApproverOnly ? false : doc.isSubmittable,
+      canApprove: isApproverRole,
       canReport: true,
       canExport: role.approvalLevel >= 2,
-      canImport: role.approvalLevel >= 3,
+      canImport: isSodApproverOnly ? false : role.approvalLevel >= 3,
       canPrint: true,
       canEmail: role.approvalLevel >= 2,
       canShare: role.approvalLevel >= 3,
-      ifOwner: false,
+      ifOwner: role.approvalLevel === 1 && !["ROLE_SCM_STR", "ROLE_FLT_DSP"].includes(code),
     };
   }
 
@@ -480,6 +502,32 @@ export function buildDefaultMatrixRuleForRole(role: {
       canPrint: true,
       canEmail: true,
       canShare: true,
+      ifOwner: false,
+    };
+  }
+
+  // Operational roles always get Read + Select on Documents vault
+  if (doc.docType === "DocumentRecord") {
+    return {
+      roleId: role.id,
+      docType: doc.docType,
+      module: doc.module,
+      permLevel: 0,
+      canSelect: true,
+      canRead: true,
+      canWrite: false,
+      canCreate: false,
+      canDelete: false,
+      canSubmit: false,
+      canCancel: false,
+      canAmend: false,
+      canApprove: false,
+      canReport: false,
+      canExport: false,
+      canImport: false,
+      canPrint: true,
+      canEmail: false,
+      canShare: false,
       ifOwner: false,
     };
   }
