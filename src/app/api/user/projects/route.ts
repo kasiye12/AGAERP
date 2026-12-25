@@ -29,31 +29,38 @@ export async function GET() {
       orderBy: { name: "asc" },
     });
 
-    return NextResponse.json({
-      isUniversalAdmin: true,
-      userRole,
-      count: allProjects.length,
-      projects: allProjects.map((p) => ({
-        id: p.id,
-        code: p.code,
-        name: p.name,
-        status: p.status,
-        location: p.location,
-        projectRole: "Enterprise Executive",
-        isPrimary: true,
-        permissions: {
-          canMaterialRequests: true,
-          canMaterialTransfers: true,
-          canPurchaseRequests: true,
-          canEquipmentRequests: true,
-          canQualityReports: true,
-          canSiteDiary: true,
-          canMeasurements: true,
-          canSubcontractors: true,
-          canViewFinancials: true,
+    return NextResponse.json(
+      {
+        isUniversalAdmin: true,
+        userRole,
+        count: allProjects.length,
+        projects: allProjects.map((p) => ({
+          id: p.id,
+          code: p.code,
+          name: p.name,
+          status: p.status,
+          location: p.location,
+          projectRole: "Enterprise Executive",
+          isPrimary: true,
+          permissions: {
+            canMaterialRequests: true,
+            canMaterialTransfers: true,
+            canPurchaseRequests: true,
+            canEquipmentRequests: true,
+            canQualityReports: true,
+            canSiteDiary: true,
+            canMeasurements: true,
+            canSubcontractors: true,
+            canViewFinancials: true,
+          },
+        })),
+      },
+      {
+        headers: {
+          "Cache-Control": "private, max-age=30, stale-while-revalidate=60",
         },
-      })),
-    });
+      }
+    );
   }
 
   const assignments = await prisma.projectAssignment.findMany({

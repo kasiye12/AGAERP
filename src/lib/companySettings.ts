@@ -8,17 +8,27 @@ import {
 export type { CompanySettingsData };
 export { DEFAULT_COMPANY_SETTINGS };
 
+const SETTINGS_CACHE_TTL_MS = 60_000;
+let cachedSettings: { data: CompanySettingsData; expiresAt: number } | null = null;
+
+export function invalidateCompanySettingsCache() {
+  cachedSettings = null;
+}
+
 /**
  * Cached server-side retriever for company configuration.
- * Pulls the single active CompanySetting record from SQL Server / PostgreSQL,
- * falling back gracefully to DEFAULT_COMPANY_SETTINGS.
+ * Uses both a 60s cross-request in-memory TTL cache and React per-request cache().
  */
 export const getCompanySettings = cache(async (): Promise<CompanySettingsData> => {
+  if (cachedSettings && Date.now() < cachedSettings.expiresAt) {
+    return cachedSettings.data;
+  }
+
   try {
     const setting = await prisma.companySetting.findFirst();
     if (!setting) return DEFAULT_COMPANY_SETTINGS;
 
-    return {
+    const mapped: CompanySettingsData = {
       id: setting.id || DEFAULT_COMPANY_SETTINGS.id,
       companyNameEn: setting.companyNameEn || DEFAULT_COMPANY_SETTINGS.companyNameEn,
       companyNameAm: setting.companyNameAm || DEFAULT_COMPANY_SETTINGS.companyNameAm,
@@ -55,6 +65,8 @@ export const getCompanySettings = cache(async (): Promise<CompanySettingsData> =
       headerAccentColor: setting.headerAccentColor || DEFAULT_COMPANY_SETTINGS.headerAccentColor,
       refPrefix: setting.refPrefix || DEFAULT_COMPANY_SETTINGS.refPrefix,
     };
+    cachedSettings = { data: mapped, expiresAt: Date.now() + SETTINGS_CACHE_TTL_MS };
+    return mapped;
   } catch (error) {
     console.error("Error fetching company settings:", error);
     return DEFAULT_COMPANY_SETTINGS;

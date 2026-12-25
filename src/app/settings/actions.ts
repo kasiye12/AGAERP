@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { invalidateCompanySettingsCache } from "@/lib/companySettings";
 
 export async function runSystemDiagnostic(): Promise<{
   success: boolean;
@@ -111,6 +112,7 @@ export async function updateCompanySettings(data: {
 
     revalidatePath("/settings");
     revalidatePath("/hr/letters");
+    invalidateCompanySettingsCache();
     return { success: true };
   } catch (error: any) {
     console.error("Failed to update company settings:", error);
@@ -144,6 +146,7 @@ export async function resetCompanyLogo() {
     });
 
     revalidatePath("/settings");
+    invalidateCompanySettingsCache();
     return { success: true, logoUrl: updated.logoUrl };
   } catch (error: any) {
     console.error("Failed to reset company logo:", error);

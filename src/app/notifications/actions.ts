@@ -1,6 +1,6 @@
 "use server";
 
-import { getLiveNotifications, NotificationItem } from "@/lib/notifications";
+import { getLiveNotifications, invalidateNotificationsCache, NotificationItem } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 
@@ -62,6 +62,7 @@ export async function createSystemAlert(
 
     safeRevalidate("/notifications");
     safeRevalidate("/analytics");
+    invalidateNotificationsCache();
     return { success: true, alertId: alert.id };
   } catch (error: any) {
     console.error("Failed to broadcast alert:", error);
@@ -88,6 +89,7 @@ export async function dismissSystemAlert(id: string): Promise<{ success: boolean
       });
     }
 
+    invalidateNotificationsCache();
     safeRevalidate("/notifications");
     safeRevalidate("/analytics");
     return { success: true };
@@ -113,6 +115,7 @@ export async function clearAllSystemAlerts(): Promise<{ success: boolean; messag
       },
     });
 
+    invalidateNotificationsCache();
     safeRevalidate("/notifications");
     safeRevalidate("/analytics");
     return { success: true };
@@ -138,6 +141,7 @@ export async function deleteSystemAlert(id: string): Promise<{ success: boolean;
       },
     });
 
+    invalidateNotificationsCache();
     safeRevalidate("/notifications");
     safeRevalidate("/analytics");
     return { success: true };

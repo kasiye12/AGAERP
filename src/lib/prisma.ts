@@ -10,13 +10,33 @@ if (!process.env.DATABASE_URL && typeof process !== 'undefined' && typeof proces
 function stripMode(obj: any): any {
   if (!obj || typeof obj !== 'object') return obj
   if (obj instanceof Date) return obj
-  if (Array.isArray(obj)) return obj.map(stripMode)
-  const clean: any = {}
-  for (const [k, v] of Object.entries(obj)) {
-    if (k === 'mode' && (v === 'insensitive' || v === 'default')) continue
-    clean[k] = stripMode(v)
+  if (Array.isArray(obj)) {
+    let changed = false
+    const out = obj.map((item) => {
+      const next = stripMode(item)
+      if (next !== item) changed = true
+      return next
+    })
+    return changed ? out : obj
   }
-  return clean
+  let clean: any = null
+  for (const k in obj) {
+    if (!Object.prototype.hasOwnProperty.call(obj, k)) continue
+    const v = obj[k]
+    if (k === 'mode' && (v === 'insensitive' || v === 'default')) {
+      if (!clean) clean = { ...obj }
+      delete clean[k]
+      continue
+    }
+    if (v && typeof v === 'object' && !(v instanceof Date)) {
+      const next = stripMode(v)
+      if (next !== v) {
+        if (!clean) clean = { ...obj }
+        clean[k] = next
+      }
+    }
+  }
+  return clean ?? obj
 }
 
 const JSON_FIELDS = new Set([
@@ -55,23 +75,33 @@ function isRelationInput(val: any): boolean {
 function sanitizeData(data: any, model?: string): any {
   if (!data || typeof data !== 'object') return data
   if (data instanceof Date) return data
-  if (Array.isArray(data)) return data.map((item) => sanitizeData(item, model))
-  const clean: any = {}
-  for (const [k, v] of Object.entries(data)) {
+  if (Array.isArray(data)) {
+    let changed = false
+    const out = data.map((item) => {
+      const next = sanitizeData(item, model)
+      if (next !== item) changed = true
+      return next
+    })
+    return changed ? out : data
+  }
+  let clean: any = null
+  for (const k in data) {
+    if (!Object.prototype.hasOwnProperty.call(data, k)) continue
+    const v = data[k]
+    if (!v || typeof v !== 'object' || v instanceof Date) continue
     const isRolePermissionsRelation = k === 'permissions' && (model === 'Role' || isRelationInput(v))
-    if (
-      !isRolePermissionsRelation &&
-      JSON_FIELDS.has(k) &&
-      typeof v === 'object' &&
-      v !== null &&
-      !(v instanceof Date)
-    ) {
+    if (!isRolePermissionsRelation && JSON_FIELDS.has(k)) {
+      if (!clean) clean = { ...data }
       clean[k] = JSON.stringify(v)
     } else {
-      clean[k] = sanitizeData(v)
+      const next = sanitizeData(v, model)
+      if (next !== v) {
+        if (!clean) clean = { ...data }
+        clean[k] = next
+      }
     }
   }
-  return clean
+  return clean ?? data
 }
 
 function createExtendedClient() {

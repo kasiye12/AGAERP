@@ -58,8 +58,12 @@ export function NotificationsBell() {
 
   useEffect(() => {
     fetchNotifications();
-    // Poll every 60 seconds
-    const interval = setInterval(fetchNotifications, 60000);
+    // Poll every 60 seconds only when the tab is actively visible
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        fetchNotifications();
+      }
+    }, 60000);
     return () => clearInterval(interval);
   }, []);
 

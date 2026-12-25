@@ -4,6 +4,7 @@ import path from "path";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { invalidateCompanySettingsCache } from "@/lib/companySettings";
 import { exec } from "child_process";
 import { promisify } from "util";
 
@@ -234,6 +235,7 @@ footer.save('${footerPath}', 'PNG', optimize=True)
         ...updateData,
       },
     });
+    invalidateCompanySettingsCache();
 
     // Record AuditLog
     await prisma.auditLog.create({

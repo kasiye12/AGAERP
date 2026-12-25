@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { DEFAULT_COMPANY_SETTINGS } from "@/lib/companySettings";
+import { DEFAULT_COMPANY_SETTINGS, invalidateCompanySettingsCache } from "@/lib/companySettings";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +52,7 @@ export async function POST(req: NextRequest) {
         logoUrl: targetUrl,
       },
     });
+    invalidateCompanySettingsCache();
 
     await prisma.auditLog.create({
       data: {

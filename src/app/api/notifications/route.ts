@@ -1,15 +1,22 @@
 import { NextResponse } from "next/server";
-import { getLiveNotifications } from "@/lib/notifications";
+import { getLiveNotifications, invalidateNotificationsCache } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 
 export async function GET() {
   try {
     const notifications = await getLiveNotifications();
-    return NextResponse.json({
-      success: true,
-      data: notifications,
-      unreadCount: notifications.filter((n) => !n.isRead).length
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        data: notifications,
+        unreadCount: notifications.filter((n) => !n.isRead).length
+      },
+      {
+        headers: {
+          "Cache-Control": "private, max-age=15, stale-while-revalidate=30",
+        },
+      }
+    );
   } catch (error: any) {
     return NextResponse.json(
       { success: false, error: error.message || "Failed to fetch notifications" },
@@ -31,6 +38,7 @@ export async function POST(req: Request) {
           data: { isRead: true }
         });
       }
+      invalidateNotificationsCache();
       return NextResponse.json({ success: true });
     }
 
@@ -39,6 +47,7 @@ export async function POST(req: Request) {
         where: { isRead: false },
         data: { isRead: true }
       });
+      invalidateNotificationsCache();
       return NextResponse.json({ success: true });
     }
 
