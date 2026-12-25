@@ -160,9 +160,10 @@ export function NewWorkflowModal({
     }
   }, [isOpen]);
 
+  const allWorkflowDocTypes = React.useMemo(() => getAllWorkflowDocumentTypes(), []);
+
   if (!isOpen) return null;
 
-  const allWorkflowDocTypes = React.useMemo(() => getAllWorkflowDocumentTypes(), []);
   const selectedDocMeta = allWorkflowDocTypes.find((d) => d.entityType === entityType);
 
   const handleEntityChange = (val: string) => {
